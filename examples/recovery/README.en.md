@@ -1,30 +1,31 @@
-# AIFactoryPoC
+# AIFactoryPoC: recover without resending
 
 [Leer en español](README.md) · [Run the demo](#run-the-demo) · [Project case on Movibe Coding](https://movibecoding.com/projects/aifactory-poc?lang=en)
 
 **From an idea to code changes you can review.** I designed an AI factory to break a software objective into dependent tasks, prepare changes in an authorised repository and show what was done before anyone integrates it.
 
-This repository tests one critical part: **if a process stops after saving a result, a new process recovers the receipt without dispatching the task again. The next task waits for the operator to accept the result.** The demo is deterministic: it does not edit project code, call a model or use Tailscale.
+This demo tests one critical part: **if a process stops after saving a result, a new process recovers the receipt without dispatching the task again. The next task waits for the operator to accept the result.** The demo is deterministic: it does not edit project code, call a model or use Tailscale.
 
 ![From an objective to reviewable changes: approved scope, a plan and dependent tasks, an authorised executor, and changes with receipts for review. A separate band shows the tested local PoC workflow.](docs/media/idea-a-revision.en.svg)
 
-## How an idea reaches the code
+## Where this example fits
 
-Imagine adding a CSV export option to an application. Before starting, I would specify which files may change, which columns the export needs and how to check that existing behaviour still works. Within those limits, a coordinator can propose a plan, sequence implementation and checking, and present the executor's delivery alongside the change and its evidence.
+In the [equipment booking case](https://movibecoding.com/projects/aifactory-poc?lang=en), one objective becomes shared rules for the API, calendar and tests. Two requests for the same slot should leave only one active booking. If implementation is interrupted, you want to recover what the agent did without dispatching the task again. This demo tests that recovery mechanism separately, with two fixed tasks.
 
 | Level | What it covers |
 |---|---|
-| **Source coordinator** | The implementation behind the PoC prepares plans. In the supervised workflow, approving a revision enables cards and they are dispatched only when their dependencies are verified. A configured executor can work in the authorised checkout, branch and paths. The coordinator checks the receipt against the Git reference and criteria. A separate reviewer can integrate it if appropriate. |
-| **AIFactoryPoC** | Two fixed tasks, synthetic data, SQLite state, simulated transport and acceptance through the CLI. This shows control and recovery, not code generation or a full run with a real provider. |
-| **Your own installation** | You can design a version that uses a local model for plans or changes and a review panel reachable from another authorised device. These are architecture options; this repository does not install or validate them. |
+| **[Coordinator](../../README.en.md)** | Prepares plans. In the supervised workflow, approving the plan enables tasks, which are dispatched only when their dependencies are verified. A configured executor works in the authorised checkout, branch and paths. The coordinator checks the receipt against the Git reference and criteria. A person reviews and integrates it separately if appropriate. |
+| **This recovery demo** | Two fixed tasks, synthetic data, SQLite state, simulated transport and acceptance through the CLI. This shows control and recovery, not code generation or a full run with a real provider. |
+| **Your own installation** | You can configure a local model and reach the review panel from another authorised device. This demo uses neither option. See [installation](../../docs/INSTALLATION.md) and the [local-model walkthrough](../../docs/RECORRIDO.md). |
 
 Approving a plan sets the scope; it does not grant tool permissions on its own. A receipt records what an executor reports. A Git reference lets you examine the actual bytes delivered; neither a receipt nor a commit proves that tests passed or that someone accepted the result.
 
 ## Run the demo
 
-From the repository root on **Linux with Python 3.12, venv and SQLite**. Use the same terminal. This does not require a GPU, API keys or pip packages.
+Start from the repository root on **Linux with Python 3.12, venv and SQLite**. Run the blocks in the same terminal. You do not need a GPU, API keys or pip packages.
 
 ```sh
+cd examples/recovery
 lab=$(mktemp -d)
 python3.12 -m venv --without-pip "$lab/env"
 "$lab/env/bin/python" -m zipapp src -o "$lab/factory.pyz"

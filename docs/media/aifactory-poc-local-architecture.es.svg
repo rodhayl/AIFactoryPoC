@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="es" role="img" aria-labelledby="title desc" viewBox="0 0 640 1160" width="640" height="1160">
+<title id="title">AIFactoryPoC: arquitectura local</title><desc id="desc">Desde un navegador autorizado se accede al panel privado mediante Tailscale Serve. El coordinador registra planes, cola, decisiones y puntos de recuperación. Un modelo local puede proponer tareas y los adaptadores autorizados coordinan el trabajo en el repositorio configurado. Una persona revisa cambios y pruebas antes de aceptar.</desc>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<rect x="0" y="0" width="640" height="1160" rx="20" fill="#edf4f7"/>
+<rect x="14" y="14" width="612" height="126" rx="18" fill="#153445"/>
+<text x="34" y="52" fill="#ffdea4" font-size="20" font-weight="700" text-anchor="start">AIFactoryPoC · ARQUITECTURA LOCAL</text>
+<text x="34" y="94" fill="#fff" font-size="36" font-weight="700" text-anchor="start">Tu equipo dirige el trabajo</text>
+<text x="34" y="126" fill="#d7e8ee" font-size="23" font-weight="400" text-anchor="start">Acceso privado; registros en local.</text>
+<rect x="14" y="160" width="612" height="110" rx="14" fill="#fff" stroke="#bdcfda" stroke-width="2"/>
+<text x="320" y="203" fill="#153445" font-size="29" font-weight="700" text-anchor="middle">Navegador autorizado</text>
+<text x="320" y="242" fill="#11786e" font-size="25" font-weight="700" text-anchor="middle">Tailscale Serve · acceso privado</text>
+<path d="M320 279V302m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="14" y="314" width="612" height="543" rx="18" fill="#fff" stroke="#bdcfda" stroke-width="2"/>
+<text x="34" y="356" fill="#11786e" font-size="20" font-weight="700" text-anchor="start">TU EQUIPO · INSTALACIÓN PROPIA</text>
+<rect x="33" y="382" width="574" height="153" rx="14" fill="#eaf2fe"/>
+<text x="51" y="420" fill="#153445" font-size="27" font-weight="700" text-anchor="start">Panel y coordinador Python</text>
+<text x="51" y="454" fill="#153445" font-size="24" font-weight="400" text-anchor="start">Grafo de tareas + cola</text>
+<text x="51" y="488" fill="#245ca6" font-size="24" font-weight="700" text-anchor="start">SQLite + puntos de recuperación</text>
+<text x="51" y="519" fill="#4a6372" font-size="21" font-weight="400" text-anchor="start">Conserva el estado y las decisiones</text>
+<path d="M320 545V565m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="33" y="575" width="574" height="66" rx="14" fill="#e5f4ed"/>
+<text x="51" y="617" fill="#11786e" font-size="27" font-weight="700" text-anchor="start">Planificador</text>
+<text x="588" y="617" fill="#163749" font-size="24" font-weight="400" text-anchor="end">Modelo local configurable</text>
+<path d="M320 650V666m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="33" y="677" width="574" height="41" rx="10" fill="#edf4f7"/>
+<text x="320" y="705" fill="#11786e" font-size="22" font-weight="700" text-anchor="middle">Una persona aprueba el plan y su alcance</text>
+<path d="M320 725V741m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="33" y="751" width="574" height="90" rx="14" fill="#fff0d4"/>
+<text x="51" y="787" fill="#8c5400" font-size="27" font-weight="700" text-anchor="start">Adaptadores autorizados</text>
+<text x="51" y="822" fill="#163749" font-size="24" font-weight="400" text-anchor="start">Codex · ACP · Herdr · Git</text>
+<path d="M320 864V885m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="14" y="897" width="612" height="89" rx="14" fill="#eaf2fe"/>
+<text x="34" y="933" fill="#153445" font-size="27" font-weight="700" text-anchor="start">Repositorio autorizado</text>
+<text x="34" y="967" fill="#163749" font-size="24" font-weight="400" text-anchor="start">Cambios Git, pruebas y recibo vinculado</text>
+<path d="M320 997V1015m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="14" y="1027" width="612" height="90" rx="14" fill="#153445"/>
+<text x="34" y="1064" fill="#ffdea4" font-size="28" font-weight="700" text-anchor="start">Revisión humana</text>
+<text x="34" y="1098" fill="#fff" font-size="24" font-weight="400" text-anchor="start">Decide si acepta e incorpora el cambio.</text>
+<text x="320" y="1144" fill="#4a6372" font-size="20" font-weight="400" text-anchor="middle">Se configuran identidades, proyectos y destinos.</text>
+</g></svg>

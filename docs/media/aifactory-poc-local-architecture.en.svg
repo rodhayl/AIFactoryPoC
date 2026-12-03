@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" role="img" aria-labelledby="title desc" viewBox="0 0 640 1160" width="640" height="1160">
+<title id="title">AIFactoryPoC: local architecture</title><desc id="desc">An authorised browser reaches the private panel through Tailscale Serve. The coordinator stores plans, queue state, decisions and checkpoints. A local model can propose tasks and authorised adapters coordinate work in the configured repository. A person reviews changes and tests before accepting.</desc>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<rect x="0" y="0" width="640" height="1160" rx="20" fill="#edf4f7"/>
+<rect x="14" y="14" width="612" height="126" rx="18" fill="#153445"/>
+<text x="34" y="52" fill="#ffdea4" font-size="20" font-weight="700" text-anchor="start">AIFactoryPoC · LOCAL ARCHITECTURE</text>
+<text x="34" y="94" fill="#fff" font-size="36" font-weight="700" text-anchor="start">Run it on your machine</text>
+<text x="34" y="126" fill="#d7e8ee" font-size="23" font-weight="400" text-anchor="start">Private access; local execution records.</text>
+<rect x="14" y="160" width="612" height="110" rx="14" fill="#fff" stroke="#bdcfda" stroke-width="2"/>
+<text x="320" y="203" fill="#153445" font-size="29" font-weight="700" text-anchor="middle">Authorised browser</text>
+<text x="320" y="242" fill="#11786e" font-size="25" font-weight="700" text-anchor="middle">Tailscale Serve · private access</text>
+<path d="M320 279V302m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="14" y="314" width="612" height="543" rx="18" fill="#fff" stroke="#bdcfda" stroke-width="2"/>
+<text x="34" y="356" fill="#11786e" font-size="20" font-weight="700" text-anchor="start">YOUR MACHINE · SELF-HOSTED</text>
+<rect x="33" y="382" width="574" height="153" rx="14" fill="#eaf2fe"/>
+<text x="51" y="420" fill="#153445" font-size="27" font-weight="700" text-anchor="start">Panel and Python coordinator</text>
+<text x="51" y="454" fill="#153445" font-size="24" font-weight="400" text-anchor="start">Task graph + queue</text>
+<text x="51" y="488" fill="#245ca6" font-size="24" font-weight="700" text-anchor="start">SQLite + recovery checkpoints</text>
+<text x="51" y="519" fill="#4a6372" font-size="21" font-weight="400" text-anchor="start">Preserves state and decisions</text>
+<path d="M320 545V565m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="33" y="575" width="574" height="66" rx="14" fill="#e5f4ed"/>
+<text x="51" y="617" fill="#11786e" font-size="27" font-weight="700" text-anchor="start">Planner</text>
+<text x="588" y="617" fill="#163749" font-size="24" font-weight="400" text-anchor="end">Configurable local model</text>
+<path d="M320 650V666m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="33" y="677" width="574" height="41" rx="10" fill="#edf4f7"/>
+<text x="320" y="705" fill="#11786e" font-size="22" font-weight="700" text-anchor="middle">A person approves the plan and scope</text>
+<path d="M320 725V741m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="33" y="751" width="574" height="90" rx="14" fill="#fff0d4"/>
+<text x="51" y="787" fill="#8c5400" font-size="27" font-weight="700" text-anchor="start">Authorised adapters</text>
+<text x="51" y="822" fill="#163749" font-size="24" font-weight="400" text-anchor="start">Codex · ACP · Herdr · Git</text>
+<path d="M320 864V885m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="14" y="897" width="612" height="89" rx="14" fill="#eaf2fe"/>
+<text x="34" y="933" fill="#153445" font-size="27" font-weight="700" text-anchor="start">Authorised repository</text>
+<text x="34" y="967" fill="#163749" font-size="24" font-weight="400" text-anchor="start">Git changes, tests and linked receipt</text>
+<path d="M320 997V1015m-7 -8 7 8 7 -8" fill="none" stroke="#11786e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="14" y="1027" width="612" height="90" rx="14" fill="#153445"/>
+<text x="34" y="1064" fill="#ffdea4" font-size="28" font-weight="700" text-anchor="start">Human review</text>
+<text x="34" y="1098" fill="#fff" font-size="24" font-weight="400" text-anchor="start">Decides whether to accept and merge.</text>
+<text x="320" y="1144" fill="#4a6372" font-size="20" font-weight="400" text-anchor="middle">Configure identities, projects and destinations.</text>
+</g></svg>

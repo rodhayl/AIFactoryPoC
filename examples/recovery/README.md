@@ -1,4 +1,4 @@
-# AIFactoryPoC
+# AIFactoryPoC: recuperar sin volver a enviar
 
 [Read in English](README.en.md) · [Probar la demo](#probar-la-demo) · [Ver el caso en Movibe Coding](https://movibecoding.com/projects/aifactory-poc?lang=es)
 
@@ -8,23 +8,24 @@ Esta demo prueba una parte decisiva del diseño: **si un proceso se interrumpe d
 
 ![De un objetivo a cambios revisables: alcance aprobado, plan y tareas dependientes, ejecutor autorizado, cambios y recibo para revisión. La banda de la PoC muestra aparte el recorrido local probado.](docs/media/idea-a-revision.es.svg)
 
-## Cómo llega una idea al código
+## Cómo encaja este ejemplo
 
-Imagina que quieres añadir a una aplicación una opción para exportar sus datos a CSV. Antes de empezar, diría qué archivos se pueden cambiar, qué columnas se esperan y cómo comprobar que se mantiene el comportamiento anterior. Con esos límites, un coordinador puede proponer un plan, encadenar la implementación y la comprobación, y mostrar la entrega del ejecutor junto con el cambio y su evidencia.
+En el [caso de reservas de equipo](https://movibecoding.com/projects/aifactory-poc?lang=es), un objetivo se convierte en reglas comunes para la API, el calendario y las pruebas. Dos solicitudes al mismo hueco sólo deben dejar una reserva activa. Si se interrumpe el trabajo, interesa recuperar qué hizo el agente sin volver a enviar el encargo. Esta demo comprueba ese mecanismo de continuidad por separado, con dos tareas fijas.
 
 | Nivel | Qué hay detrás |
 |---|---|
-| **Coordinador de origen** | La implementación de la que extraje la PoC prepara planes; en el recorrido supervisado, la revisión aprobada habilita tarjetas y sólo se despachan cuando sus dependencias están verificadas. Un ejecutor configurado puede trabajar en la copia, rama y rutas autorizadas. El coordinador contrasta el recibo con la referencia Git y los criterios. La persona responsable revisa e integra por separado si procede. |
-| **AIFactoryPoC** | Dos tarjetas fijas, datos sintéticos, estado en SQLite, transporte simulado y aceptación por la CLI. Reproduce el control y la recuperación, no la generación de código ni el flujo completo de un proveedor real. |
-| **Instalación propia** | Puedes diseñar una versión con un modelo local para proponer planes o cambios, y un panel accesible desde otro equipo autorizado. Son opciones de arquitectura; este repositorio no las instala ni las valida. |
+| **[Coordinador](../../README.md)** | Prepara planes. En el recorrido supervisado, el plan aprobado habilita las tareas, que sólo se despachan cuando sus dependencias están verificadas. Un ejecutor configurado trabaja en la copia, rama y rutas autorizadas. El coordinador contrasta el recibo con la referencia Git y los criterios. Una persona revisa e integra por separado si procede. |
+| **Esta demo de recuperación** | Dos tarjetas fijas, datos sintéticos, estado en SQLite, transporte simulado y aceptación por la CLI. Reproduce el control y la recuperación, no la generación de código ni el flujo completo de un proveedor real. |
+| **Instalación propia** | Puedes configurar un modelo local y acceder al panel desde otro equipo autorizado. Esta demo no usa esas opciones. Consulta la [instalación](../../docs/INSTALLATION.md) y el [ensayo con un modelo local](../../docs/RECORRIDO.md). |
 
 La aprobación del plan fija el alcance; no concede permisos de herramienta por sí sola. Un recibo registra la declaración del ejecutor. Un cambio Git referenciado permite cotejar qué bytes quedaron en la entrega; ni el recibo ni el commit demuestran por sí solos que las pruebas pasaron o que alguien aceptó el resultado.
 
 ## Probar la demo
 
-Desde la raíz del clon en **Linux con Python 3.12, venv y SQLite**. Usa la misma terminal. No necesita GPU, claves de API ni paquetes de pip.
+Empieza en la raíz del clon en **Linux con Python 3.12, venv y SQLite**. Ejecuta los bloques en la misma terminal. No necesitas GPU, claves de API ni paquetes de pip.
 
 ```sh
+cd examples/recovery
 lab=$(mktemp -d)
 python3.12 -m venv --without-pip "$lab/env"
 "$lab/env/bin/python" -m zipapp src -o "$lab/factory.pyz"

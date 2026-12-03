@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="es" viewBox="0 0 680 907" width="680" height="907" role="img" aria-labelledby="tit des">
+<title id="tit">Lo que verás en el ensayo</title><desc id="des">Referencia de los resultados del ensayo: salida controlada 75, un despacho conservado, recuento 3 recuperado, bloqueo hasta aceptación y resultado final Umbral alcanzado con dos despachos.</desc>
+<rect x="0" y="0" width="680" height="907" rx="0" fill="#F5F7F9"/>
+<rect x="24" y="23" width="632" height="190" rx="22" fill="#142B3A"/>
+<rect x="43" y="39" width="330" height="34" rx="7" fill="#FFF0D4"/>
+<text x="54" y="63" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" text-anchor="start">REFERENCIA ÁMBAR</text>
+<text x="47" y="113" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">Lo que verás</text>
+<text x="47" y="158" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">en el ensayo</text>
+<text x="47" y="188" fill="#D6E4ED" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Ilustración; no es una captura</text>
+<rect x="36" y="239" width="608" height="112" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="278" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">TRAS EL PRIMER RECIBO</text>
+<text x="58" y="321" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">Salida 75 · un despacho</text>
+<rect x="36" y="370" width="608" height="112" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="409" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">TRAS REINICIAR</text>
+<text x="58" y="452" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">Recuento 3 · un despacho</text>
+<rect x="36" y="501" width="608" height="112" rx="15" fill="#FFF0D4" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="540" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">ANTES DE ACEPTAR</text>
+<text x="58" y="583" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">Segunda tarjeta bloqueada</text>
+<rect x="36" y="632" width="608" height="112" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="671" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">RESULTADO FINAL</text>
+<text x="58" y="714" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">«Umbral alcanzado» · 2 despachos</text>
+<rect x="36" y="770" width="608" height="110" rx="15" fill="#E5F4F1"/>
+<text x="57" y="812" fill="#116967" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Visor local: HTTP 200 y mismo estado que la CLI.</text>
+<text x="57" y="846" fill="#116967" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Datos sintéticos y transporte simulado.</text>
+</svg>

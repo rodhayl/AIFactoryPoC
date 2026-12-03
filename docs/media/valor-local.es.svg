@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="es" viewBox="0 0 680 1325" width="680" height="1325" role="img" aria-labelledby="tit des">
+<title id="tit">Control local por diseño</title><desc id="des">Un portátil autorizado accede únicamente a un panel de consulta y revisión a través de Tailscale Serve privado. No se exponen el canal de ejecución, los archivos, SQLite ni la API del modelo opcional. AIFactoryPoC demuestra un recorrido local; no integra esta topología.</desc>
+<rect x="0" y="0" width="680" height="1325" rx="0" fill="#F5F7F9"/>
+<rect x="24" y="23" width="632" height="190" rx="22" fill="#142B3A"/>
+<rect x="43" y="39" width="330" height="34" rx="7" fill="#FFF0D4"/>
+<text x="54" y="63" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" text-anchor="start">ARQUITECTURA DE REFERENCIA</text>
+<text x="47" y="113" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">Control local por diseño</text>
+<text x="47" y="158" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">Código y estado locales</text>
+<text x="47" y="188" fill="#D6E4ED" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">El acceso móvil o remoto es opcional.</text>
+<rect x="36" y="243" width="608" height="105" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="56" y="286" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Portátil autorizado</text>
+<text x="56" y="322" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">Sesión y permisos del operador</text>
+<polyline points="340,355 340,384" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 7"/>
+<polyline points="332,376 340,384 348,376" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="36" y="394" width="608" height="153" rx="15" fill="#FFFFFF" stroke="#116967" stroke-width="2" stroke-dasharray="7 7"/>
+<text x="56" y="429" fill="#116967" font-family="DejaVu Sans, sans-serif" font-size="20" font-weight="700" text-anchor="start">ACCESO PRIVADO OPCIONAL</text>
+<text x="56" y="471" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="32" font-weight="700" text-anchor="start">Tailscale Serve</text>
+<text x="56" y="514" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">Sólo si el operador habilita acceso privado.</text>
+<polyline points="340,551 340,575" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 7"/>
+<polyline points="332,567 340,575 348,567" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="116" y="582" width="448" height="42" rx="10" fill="#FFF0D4"/>
+<text x="340" y="611" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="middle">Sólo consulta y revisión</text>
+<rect x="35" y="665" width="610" height="478" rx="19" fill="#E5F4F1" stroke="#116967" stroke-width="2"/>
+<text x="55" y="712" fill="#116967" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="700" text-anchor="start">ENTORNO DE TRABAJO LOCAL</text>
+<polyline points="340,632 340,651 510,651 510,689" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 7"/>
+<polyline points="502,681 510,689 518,681" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="413" y="694" width="194" height="32" rx="8" fill="#FFF0D4"/>
+<text x="510" y="716" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" text-anchor="middle">Panel de revisión</text>
+<rect x="55" y="738" width="570" height="119" rx="13" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="73" y="785" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="31" font-weight="700" text-anchor="start">Orquestador</text>
+<text x="73" y="823" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">Coordina cola, ejecución y revisión.</text>
+<polyline points="340,857 340,879 190,879 190,894" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="340,879 485,879 485,894" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="56" y="897" width="268" height="102" rx="13" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="73" y="938" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">Código</text>
+<text x="73" y="975" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">Trabajo y archivos</text>
+<rect x="351" y="897" width="273" height="102" rx="13" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="368" y="938" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">SQLite</text>
+<text x="368" y="975" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">Estado y recibos</text>
+<rect x="56" y="1018" width="568" height="99" rx="13" fill="#FFFFFF" stroke="#116967" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="73" y="1058" fill="#116967" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">Modelo local · opcional</text>
+<text x="73" y="1095" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">Su API permanece en el equipo.</text>
+<rect x="36" y="1169" width="608" height="124" rx="15" fill="#FFF0D4"/>
+<text x="55" y="1215" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="700" text-anchor="start">Este mapa no representa la PoC.</text>
+<text x="55" y="1255" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">La demo: plan fijo, transporte simulado.</text>
+</svg>

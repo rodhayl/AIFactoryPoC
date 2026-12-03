@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="es" viewBox="0 0 680 1207" width="680" height="1207" role="img" aria-labelledby="tit des">
+<title id="tit">Del plan aprobado al segundo despacho</title><desc id="des">El operador aprueba el plan. El primer proceso guarda un recibo con recuento 3 y sale con código 75. Un proceso nuevo lo recupera sin un segundo despacho. La aceptación humana habilita la segunda tarjeta, que deja dos despachos acumulados.</desc>
+<rect x="0" y="0" width="680" height="1207" rx="0" fill="#F5F7F9"/>
+<rect x="24" y="23" width="632" height="190" rx="22" fill="#142B3A"/>
+<rect x="43" y="39" width="330" height="34" rx="7" fill="#FFF0D4"/>
+<text x="54" y="63" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" text-anchor="start">SECUENCIA REPRODUCIDA</text>
+<text x="47" y="113" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">Del plan aprobado</text>
+<text x="47" y="158" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">al segundo despacho</text>
+<text x="47" y="188" fill="#D6E4ED" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">PoC local · con datos sintéticos</text>
+<rect x="36" y="240" width="608" height="137" rx="17" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<rect x="53" y="256" width="57" height="38" rx="9" fill="#FAF7ED"/>
+<text x="81.5" y="283" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">01</text>
+<text x="127" y="287" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="700" text-anchor="start">Aprobar el plan</text>
+<text x="127" y="324" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">El operador habilita el plan fijo</text>
+<text x="127" y="355" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">de dos tarjetas.</text>
+<polyline points="340,382 340,400" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="332,392 340,400 348,392" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="36" y="405" width="608" height="137" rx="17" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<rect x="53" y="421" width="57" height="38" rx="9" fill="#FAF7ED"/>
+<text x="81.5" y="448" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">02</text>
+<text x="127" y="452" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="700" text-anchor="start">Guardar y salir (75)</text>
+<text x="127" y="489" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">El primer despacho guarda el recibo</text>
+<text x="127" y="520" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">con el recuento 3 antes de la salida.</text>
+<polyline points="340,547 340,565" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="332,557 340,565 348,557" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="36" y="570" width="608" height="137" rx="17" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<rect x="53" y="586" width="57" height="38" rx="9" fill="#FAF7ED"/>
+<text x="81.5" y="613" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">03</text>
+<text x="127" y="617" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="700" text-anchor="start">Recuperar el recibo</text>
+<text x="127" y="654" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">Otro proceso concilia el mismo recibo.</text>
+<text x="127" y="685" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">Sigue habiendo un solo despacho.</text>
+<polyline points="340,712 340,730" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="332,722 340,730 348,722" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="36" y="735" width="608" height="137" rx="17" fill="#FFF0D4" stroke="#CCD7E0" stroke-width="2"/>
+<rect x="53" y="751" width="57" height="38" rx="9" fill="#FFD692"/>
+<text x="81.5" y="778" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">04</text>
+<text x="127" y="782" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="700" text-anchor="start">Aceptar el resultado</text>
+<text x="127" y="819" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">La segunda tarjeta espera este paso.</text>
+<text x="127" y="850" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">El operador lo acepta explícitamente.</text>
+<polyline points="340,877 340,895" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="332,887 340,895 348,887" fill="none" stroke="#507080" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="36" y="900" width="608" height="137" rx="17" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<rect x="53" y="916" width="57" height="38" rx="9" fill="#FAF7ED"/>
+<text x="81.5" y="943" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">05</text>
+<text x="127" y="947" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="28" font-weight="700" text-anchor="start">Ejecutar la segunda</text>
+<text x="127" y="984" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">Resultado: «Umbral alcanzado».</text>
+<text x="127" y="1015" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="400" text-anchor="start">Hay dos despachos en total.</text>
+<rect x="36" y="1080" width="608" height="101" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="56" y="1120" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">Una interrupción controlada, no recuperación</text>
+<text x="56" y="1151" fill="#405362" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">ante cualquier fallo.</text>
+</svg>

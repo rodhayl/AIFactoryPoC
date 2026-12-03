@@ -1,0 +1,21 @@
+{% import '_components.html' as components with context %}
+{# Explicit authority: local options are suggestions; remote scopes need no local paths. #}
+{% for group in ['Ya autorizados en esta máquina', 'Observados en esta máquina', 'Conocidos por AIO'] %}
+{% set rows = namespace(items=[]) %}
+{% for option in scope_options %}
+{% set name = 'Ya autorizados en esta máquina' if option.authorized else 'Observados en esta máquina' if option.observed else 'Conocidos por AIO' %}
+{% if name == group %}{% set rows.items = rows.items + [option] %}{% endif %}
+{% endfor %}
+{% if rows.items %}<h3>{{ group }}</h3>
+{% for project in rows.items %}
+{% set pid = project.id %}
+<fieldset><legend>{{ project.label }} · {{ pid }}</legend>
+<p class="hint">{{ 'Conocido por AIO' if project.known else 'Proyecto remoto' }} · {{ 'Capacidades observadas en esta máquina' if project.observed else 'Sin capacidades observadas en esta máquina' }}{% if project.authorized %} · Alcance guardado{% endif %}</p>
+{% call components.field() %}<input type="checkbox" name="projects" value="{{ pid }}"{% if pid in scope_draft.projects %} checked{% endif %}> Autorizar este proyecto en esta máquina{% endcall %}
+{% for agent in project.agents %}
+{% call components.field() %}<input type="checkbox" name="agents__{{ pid }}" value="{{ agent.id }}"{% if agent.id in scope_draft.agents.get(pid, []) %} checked{% endif %}> {{ agent.label }} · {{ agent.id }} <span>({{ agent.kind }})</span><small>{{ 'Autorizado' if agent.authorized else 'Sin autorización guardada' }} · {{ 'Observado por el puente' if agent.observed else 'Sin observación en esta máquina' }}</small>{% endcall %}
+{% else %}<p class="hint">No hay agentes observados o configurados. Verifica el puente para obtener opciones; no se autoriza ninguno automáticamente.</p>{% endfor %}
+</fieldset>
+{% endfor %}
+{% endif %}{% endfor %}
+{% call components.field('Otros proyectos remotos: IDs separados por coma o línea') %}<textarea name="remote_project_ids" rows="2" maxlength="6600" placeholder="proyecto-vm, laboratorio">{{ scope_draft.remote_project_ids or '' }}</textarea><span class="hint">Autoriza estos IDs para el sondeo. No necesitas directorios ni copias de estos proyectos en el coordinador. Sus agentes aparecerán al verificar, sin quedar autorizados automáticamente.</span>{% endcall %}

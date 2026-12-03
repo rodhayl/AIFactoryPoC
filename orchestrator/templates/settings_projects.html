@@ -1,0 +1,58 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Proyectos y agentes · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Proyectos y agentes') }}
+{% if projects %}
+{% call components.panel() %}
+<form method="get" action="/settings/projects" class="filters">
+{% call components.field('Proyecto') %}
+<select name="project">{% for id, label in projects.items() %}<option value="{{ id }}"{% if id == project_id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+{% endcall %}
+<button type="submit">Ver ajustes</button>
+</form>
+{% endcall %}
+{% call components.panel(project_label) %}
+<p><a href="/projects?project={{ project_id|urlencode }}">Abrir proyecto</a>{% if local_project %} · <a href="/inbox?project={{ project_id|urlencode }}">Ver mensajes</a> · <a href="/settings/review-limits?project={{ project_id|urlencode }}">Cambiar límites de revisión</a>{% endif %}{% if control_url %} · <a href="{{ control_url }}">Abrir coordinación CONTROL</a>{% endif %}</p>
+{% endcall %}
+{% call components.panel('Ejecutores') %}
+{% if agents %}
+{% call components.table('Agentes del proyecto') %}
+<thead><tr><th scope="col">Agente y máquina</th><th scope="col">Vínculo y alcance</th><th scope="col">Comprobaciones guardadas</th><th scope="col">Dónde se cambia el modelo</th></tr></thead>
+<tbody>{% for a in agents %}<tr>
+<th scope="row">{{ a.label }}<small>{{ a.machine }}</small></th>
+<td>{{ a.backend }}{% if a.thread_id %}<small>Sesión <code>{{ a.thread_id }}</code></small>{% endif %}
+{% if a.machine_id %}<small>{{ 'Autorizado en la máquina' if a.authorized else 'Sin autorización en la máquina' }} · Registro {{ a.machine_status|lower }}</small>{% elif a.unbound %}<small>Sin sesión vinculada</small>{% elif a.known %}<small>Configurado en AIO</small>{% endif %}</td>
+<td>
+{% if a.machine_id %}<small>Capacidades del puente {{ a.checked_at|ts if a.observed and a.checked_at else 'sin comprobar para este agente' }}</small>{% endif %}
+{% if a.activity %}<small>{{ a.activity.phase_label }} · {{ a.activity.checked_at|ts if a.activity.checked_at else 'Sin comprobación del agente' }}</small>{% if a.activity.diagnostic_label %}<small>{{ a.activity.diagnostic_label }}</small>{% endif %}
+{% elif a.check %}<small>{{ a.check.message }} · {{ a.check.checked_at|ts }}</small>
+{% else %}<small>Disponibilidad actual sin verificar</small>{% endif %}
+</td>
+<td>{{ a.model_location }}<small><a href="{{ a.href }}">{{ 'Ver vínculo y alcance' if a.machine_id else 'Ver agente o canal' }}</a>{% if a.machine_id %} · <a href="/machines/{{ a.machine_id|urlencode }}#remote-availability">Consultar estado</a>{% endif %}</small></td>
+</tr>{% endfor %}</tbody>
+{% endcall %}
+{% else %}<p>No hay agentes vinculados para este proyecto.</p><p><a href="/settings/machines">Ver máquinas y conexiones</a></p>{% endif %}
+{% endcall %}
+{% call components.panel('Conexiones y frecuencias') %}
+{% if bridge %}
+<h3>Buscar encargos en Git</h3>
+<p>{{ '%g'|format(bridge.poll_seconds) }} s · Valor guardado en el puente · {{ 'Habilitado' if bridge.enabled else 'Pausado' }} · {{ 'Último contacto correcto ' ~ (bridge.last_contact|ts) if bridge.last_contact else 'Sin contacto correcto retenido' }}</p>
+{% if mailbox %}<p>{{ mailbox.repository }} · Entrada <code>{{ mailbox.input_branch }} / {{ mailbox.input_path }}</code> · Resultados <code>{{ mailbox.results_branch }} / {{ mailbox.results_dir }}</code></p>{% endif %}
+<p><a href="/bridges?project={{ project_id|urlencode }}#git-interval-{{ project_id|urlencode }}">Cambiar intervalo Git</a>
+{% if bridge.remote_git %} · <a href="/bridges/git/{{ project_id|urlencode }}/edit?from=settings">Editar contrato Git</a>{% endif %}</p>
+{% else %}<p>El proyecto no tiene un lector Git registrado.{% if local_project %} <a href="/bridges/git/new?project={{ project_id|urlencode }}&amp;from=settings">Configurar canal Git</a>{% endif %}</p>{% endif %}
+<h3>Leer retornos de los agentes</h3>
+{% if sources %}
+{% call components.table('Frecuencias de lectura por fuente') %}
+<thead><tr><th scope="col">Fuente</th><th scope="col">Frecuencia efectiva y origen</th><th scope="col">Última consulta guardada</th><th scope="col">Acción</th></tr></thead>
+<tbody>{% for source in sources %}<tr>
+<th scope="row">{{ source.id }}<small>{{ source.agent_id }} · {{ source.kind }}</small></th>
+<td>{% if source.local_state_error %}Estado de frecuencia sin verificar{% else %}{{ source.refresh_interval_s }} s · {{ 'Ajuste web' if source.interval_origin == 'local' else 'Configuración del servidor' }}{% endif %}<small>{{ 'Lectura automática habilitada' if source.enabled else 'Lectura automática desactivada' }}</small></td>
+<td>{{ source.refreshed_at|ts if source.refreshed_at else 'Sin consultar' }}</td>
+<td><a href="/inbox?project={{ project_id|urlencode }}&amp;source={{ source.id|urlencode }}#inbox-sources">Cambiar frecuencia de retornos</a></td>
+</tr>{% endfor %}</tbody>
+{% endcall %}
+{% else %}<p>El proyecto no tiene fuentes de retorno configuradas en AIO.</p>{% endif %}
+{% endcall %}
+{% else %}<p>El inventario de proyectos está vacío.</p><p><a href="/settings/machines">Ver máquinas y conexiones</a></p>{% endif %}
+{% endblock %}

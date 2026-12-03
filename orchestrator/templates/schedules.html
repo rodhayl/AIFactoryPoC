@@ -1,0 +1,27 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block title %}Programaciones · AIOrchestrator{% endblock %}
+{% block content %}
+{% call components.page_heading('Programaciones', 'El mismo trabajo, en el momento previsto.', 'HORARIOS Y RECURRENCIAS') %}<a class="button" href="/schedules/new">＋ Nueva programación</a>{% endcall %}
+{% if selected_project %}<p><a href="/projects/{{ selected_project|urlencode }}">Volver al proyecto {{ selected_project }}</a> · <a href="/schedules">Todas las programaciones</a></p>{% endif %}
+{% call components.panel() %}
+  <div class="section-heading"><h2>Horarios guardados</h2>{% call components.badge(tone='ok' if clock_running else 'warn') %}{{ 'Reloj activo' if clock_running else 'Reloj detenido' }}{% endcall %}</div>
+  <p class="hint">El reloj solo añade ocurrencias a la cola; el despachador es el único que envía a Herdr.
+    Último pulso: {{ last_tick|ts }}{% if clock_error %} · <strong>error: {{ clock_error }}</strong>{% endif %}</p>
+  {% if items %}
+  {% call components.table('Horarios guardados') %}
+    <tr><th>Programación</th><th>Cuándo</th><th>Fecha registrada</th><th>Destino</th><th>Estado</th><th>Acciones</th></tr>
+    {% for it in items %}{% set s = it.s %}
+    <tr>
+      <td><a href="/schedules/{{ s.id }}"><strong>{{ s.title }}</strong></a><br><small>{{ s.id }} · tarea <a href="/tasks/{{ s.task_id }}">{{ s.task_id }}</a></small></td>
+      <td>{% if it.spec %}{{ {"once":"Una vez", "interval":"Intervalo fijo", "daily":"Hora local"}.get(it.spec.kind,it.spec.kind) }} · <small>{{ it.spec.tz }}</small>{% else %}<strong class="danger-note">Horario no interpretable</strong><br><small>Datos conservados; no se calcula una fecha válida.</small>{% endif %}</td>
+      <td>{% if not it.spec %}<a href="/schedules/{{ s.id }}">Revisar registro</a>{% elif s.next_fire_utc is not none %}{{ local_label(s.next_fire_utc, it.spec.tz) }}{% if s.next_fire_utc <= observed_at %}<br><small>fecha pasada o ya alcanzada; pendiente en el registro</small>{% endif %}{% if s.state == "paused" %}<br><small>no se ejecutará mientras esté pausada</small>{% endif %}{% else %}—{% endif %}</td>
+      <td>{{ s.project_id }} / {{ s.agent_id }}{% if it.target.mode == "pinned" %}<br><small>conversación fijada</small>{% endif %}</td>
+      <td>{% call components.badge(state=s.state) %}{{ SCHED_STATE_ES.get(s.state, s.state) }}{% endcall %}</td>
+      <td>{% if it.spec %}<a href="/schedules/{{ s.id }}/clone">Clonar</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% else %}{{ components.empty('No hay programaciones.','Crea una programación para ver aquí sus horarios y ejecuciones.','▦') }}{% endif %}
+{% endcall %}
+{% endblock %}

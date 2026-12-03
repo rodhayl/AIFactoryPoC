@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<title>{% block title %}AIOrchestrator{% endblock %}</title>
+<link rel="stylesheet" href="/static/ui.css"><link rel="stylesheet" href="/static/app.css"><script src="/static/app.js" defer></script>
+</head><body{% if refresh %} data-refresh="{{ refresh }}"{% endif %} data-area="{{ active_area }}">
+<a class="skip-link" href="#content">Saltar al contenido</a>
+<aside class="sidebar">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">◈</span> AIOrchestrator</a>
+<p class="eyebrow">TU ESPACIO DE TRABAJO</p>
+<nav aria-label="Navegación principal">
+{% for area in navigation_sections %}<a href="{{ area.href }}"{% if area.active %} aria-current="{{ 'page' if nav_path == area.href else 'true' }}"{% endif %}><span aria-hidden="true">{{ area.icon }}&#xfe0e;</span>{{ area.label }}</a>{% endfor %}
+</nav>
+<div class="sidebar-bottom"><a class="button secondary" href="/jobs/new">＋ Nuevo encargo</a><p class="who">Sesión privada<br><strong>{{ login }}</strong></p></div>
+</aside>
+<main id="content" tabindex="-1">
+<div class="workspace-label"><span>AIOrchestrator</span><span aria-hidden="true">/</span>{% for area in navigation_sections if area.active %}<span>{{ area.label }}</span>{% endfor %}</div>
+{% for area in navigation_sections if area.active and area.children %}<nav class="area-nav" aria-label="Secciones de {{ area.label }}">{% for item in area.children %}<a href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+</body></html>

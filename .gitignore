@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.aio-runtime/
+.aio-runtime.lock
+.aio-install.json
+config/local.toml
+var/
+.orq/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.env
+.env.*

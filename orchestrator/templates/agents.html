@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% block title %}Agentes y reservas · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Agentes y reservas', eyebrow='ESPACIO DE TRABAJO') }}
+<p><a href="/settings/projects{% if filters.project %}?project={{ filters.project|urlencode }}{% endif %}">Configurar agentes por proyecto</a></p>
+{% include '_coordinator_destinations.html' %}
+{% call components.panel() %}
+<h2>Sesiones Herdr (compatibilidad)</h2>
+<p><a href="/inbox">Consultar mensajes y retornos de fuentes configuradas</a></p>
+<p>Consulta: <time>{{ catalog.observed_at|ts }}</time>. {% if catalog.query_ok %}{{ catalog.observed_count }} sesiones observadas{% if catalog.partial %} (respuesta incompleta){% endif %}.{% else %}Número de sesiones desconocido.{% endif %} {{ catalog.configured_count }} destinos configurados.</p>
+<p class="hint">Observar un agente no lo autoriza ni lo añade a los formularios de envío. La configuración indica qué perfil y proyecto admiten encargos; no garantiza disponibilidad, permiso ni envío. Esta página no arranca agentes, lee terminales ni duplica trabajos.</p>
+{% for warning in catalog.warnings %}{% call components.notice() %}{{ warning }}{% endcall %}{% endfor %}
+<form method="get" action="/agents" class="filters">
+{% call components.field('Proyecto configurado') %}<select name="project"><option value="">Todos, incluidos los no configurados</option>{% for p in (scope_projects if scope_projects is defined else cfg.projects.values()) %}<option value="{{ p.id }}"{% if filters.project == p.id %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field('Perfil configurado') %}<select name="agent"><option value="">Todos, incluidos los no configurados</option>{% for a in (scope_agents if scope_agents is defined else cfg.agents.values()) %}<option value="{{ a.id }}"{% if filters.agent == a.id %} selected{% endif %}>{{ a.label }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field('Buscar agente o ubicación') %}<input type="search" name="q" value="{{ filters.q }}">{% endcall %}
+<button type="submit">Filtrar</button><a class="reset" href="/agents">Ver todos / actualizar</a>
+</form>
+{% if catalog.filtered %}<p class="hint">Mostrando {{ catalog.rows|length }} filas con estos filtros. Proyecto y perfil filtran sólo relaciones configuradas, no inferidas por carpeta o nombre parecido.</p>{% endif %}
+{% endcall %}
+{% call components.panel() %}
+{% call components.table('Agentes observados y destinos configurados') %}
+<thead><tr><th>Agente / sesión</th><th>Configuración de despacho</th><th>Estado observado</th><th>Ubicación observada</th><th>Reservas registradas</th></tr></thead>
+<tbody>
+{% for row in catalog.rows %}
+<tr data-agent-name="{{ row.name }}" data-observed="{{ 'true' if row.observed else 'false' }}" data-configured="{{ 'true' if row.configured else 'false' }}">
+<td><strong>{{ row.name or 'Nombre no informado' }}</strong>{% if row.kind %}<small>Tipo observado: {{ row.kind }}</small>{% endif %}{% if row.pane %}<small>Panel: {{ row.pane }}</small>{% endif %}{% if row.terminal %}<small>Terminal: {{ row.terminal }}</small>{% endif %}{% if row.ambiguous %}<small>Nombre repetido con datos distintos; identidad ambigua.</small>{% endif %}</td>
+<td>{% if row.configured %}{% call components.badge() %}{{ 'Configurado para encargos' if row.dispatch_configured else 'Configurado · no despachable' }}{% endcall %}<small>Perfil: {{ row.agent_label }} ({{ row.agent_id }}) · {{ row.configured_kind }}</small><small>Proyecto: {{ row.project_label }}</small>{% else %}{% call components.badge() %}Sólo observado{% endcall %}<small>Sin relación configurada con un proyecto.</small>{% endif %}</td>
+<td>{{ row.status_label }}<small>{{ row.availability }}</small></td>
+<td>{% if row.workspace %}<small>Workspace: {{ row.workspace }}</small>{% endif %}{% if row.cwd %}<code>{{ row.cwd }}</code>{% else %}Carpeta no informada{% endif %}</td>
+<td>{% for reservation in row.reservations %}<small>{{ reservation.label }}: <a href="/jobs/{{ reservation.job_id }}">{{ reservation.job_id }}</a></small>{% else %}Sin reserva registrada{% endfor %}</td>
+</tr>
+{% else %}<tr><td colspan="5">{% if catalog.filtered %}No hay agentes para estos filtros.{% elif not catalog.query_ok %}No se conocen las sesiones de Herdr y no hay destinos configurados.{% else %}No hay sesiones observadas ni destinos configurados.{% endif %}</td></tr>{% endfor %}
+</tbody>{% endcall %}
+<p class="hint">Sin reserva no significa agente disponible. Un turno terminado no significa objetivo cumplido. El despachador conserva sus comprobaciones de proyecto, destino, reserva y estado antes de cada envío.</p>
+{% endcall %}
+{% if coordinator is not defined %}
+{% call components.panel('Destinos externos autorizados y verificados') %}
+<p>Identidad exacta por máquina, proyecto, agente e hilo. Es el inventario retenido, no una consulta de disponibilidad ni una sesión Herdr local.</p>
+{% call components.table('Destinos remotos') %}<thead><tr><th>Máquina</th><th>Proyecto / agente</th><th>Hilo / backend</th><th>Estado del registro</th></tr></thead><tbody>
+{% for row in remote_agents if (not filters.project or row.project_id == filters.project) and (not filters.agent or row.agent_id == filters.agent) and (not filters.q or filters.q|lower in (row.machine_label ~ ' ' ~ row.machine_id ~ ' ' ~ row.project_id ~ ' ' ~ row.agent_id ~ ' ' ~ row.thread_id)|lower) %}
+<tr data-remote-machine="{{ row.machine_id }}"><td><a href="/machines/{{ row.machine_id|urlencode }}/jobs">{{ row.machine_label }} ({{ row.machine_id }})</a></td><td>{{ row.project_id }} / {{ row.agent_id }}</td><td><code>{{ row.thread_id }}</code><small>{{ row.backend }}</small></td><td>{{ row.status }}<small>El despacho vuelve a comprobar identidad, permisos y reservas.</small></td></tr>
+{% else %}<tr><td colspan="4">Sin destinos remotos verificados para estos filtros.</td></tr>{% endfor %}
+</tbody>{% endcall %}{% endcall %}
+{% endif %}
+{% endblock %}

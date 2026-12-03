@@ -1,0 +1,12 @@
+{% if recent_deliveries %}
+{% call components.panel('Entregas CONTROL recientes', id='control-deliveries') %}
+<ul class="condensed-list">
+{% for c in recent_deliveries %}
+<li><strong>{{ c.project_name }}</strong> · <code>{{ c.commit[:12] }}</code>
+{% if c.issue %} · {{ c.issue }}{% elif c.turn %} · {{ c.turn_fact[0] }}{% elif c.returned_at %} · Aviso registrado, recepción sin confirmar{% else %} · {{ c.phase }}{% endif %}
+{% if c.seen_at %}<small> · Observada {{ c.seen_at|ts }}</small>{% endif %}
+<div class="row"><a href="{{ delivery_href(c) }}">Abrir entrega</a><a href="/projects/{{ c.project_id|urlencode }}/control?deliveries=history#control-deliveries">Historial de {{ c.project_name }}</a></div></li>
+{% endfor %}
+</ul>
+{% endcall %}
+{% endif %}

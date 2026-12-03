@@ -1,0 +1,58 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block title %}Confirmar programación · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Revisa antes de ' ~ ('guardar la copia pausada' if clone_sid else ('guardar' if sid else 'activar')), eyebrow='CONFIRMAR PROGRAMACIÓN') }}
+{% call components.panel() %}
+  
+  {% call components.table('Resumen de la programación') %}
+    <tr><th>Tarea</th><td>{{ rev.title }}</td></tr>
+    <tr><th>Objetivo</th><td class="preserve-lines">{{ rev.objective }}</td></tr>
+    <tr><th>Instrucciones</th><td class="preserve-lines">{{ rev.instructions }}</td></tr>
+    <tr><th>Criterios de aceptación</th><td><ul>{% for criterion in rev.criteria %}<li>{{ criterion }}</li>{% endfor %}</ul></td></tr>
+    <tr><th>Proyecto / agente</th><td>{{ project.label }} / {{ agent.label if agent else "Propietario CONTROL existente" }}</td></tr>
+    <tr><th>Destino</th><td>{% if target.mode == "control" %}Publicación en <code>{{ project.control_delivery.remote_url }}</code>, rama <code>{{ project.control_delivery.branch }}</code>, CONTROL <code>{{ project.control_delivery.control_path }}</code>; el lector y propietario existentes conservan la ejecución. Recepción y ejecución no verificadas.{% elif target.mode == "pinned" %}Conversación fijada: <code>{{ target.herdr_name }}</code> terminal <code>{{ target.terminal_id }}</code>,
+      conversación <code>{{ target.conversation_id or "no disponible (solo se fija la terminal)" }}</code>{% else %}Agente gestionado <code>{{ agent.herdr_name(project.id) }}</code>{% endif %}</td></tr>
+    <tr><th>Aceptación humana</th><td>{{ 'Obligatoria por ejecución antes de liberar dependencias' if rev.acceptance_required else 'No solicitada; conserva la regla técnica' }}</td></tr>
+    <tr><th>Prioridad</th><td>{{ rev.priority }}</td></tr>
+    <tr><th>Dependencias</th><td>{{ rev.depends_on|join(", ") or "—" }}</td></tr>
+    <tr><th>Horario</th><td>{{ describe }}</td></tr>
+    <tr><th>Zona</th><td>{{ spec.tz }} · tolerancia {{ spec.grace_s // 60 }} min</td></tr>
+  {% endcall %}
+  {% if clone_sid %}<p class="hint">Copia independiente de <a href="/schedules/{{ clone_sid }}">{{ clone_sid }}</a>. Se guardará siempre pausada, sin generar ocurrencias ni enviar trabajo. El original no cambia. Las fechas siguientes son sólo una previsión.</p>{% endif %}
+  <h2>Próximas ejecuciones</h2>
+  <p class="hint">A esas horas el encargo podrá entrar en cola. El envío dependerá de la disponibilidad del agente y del proyecto.</p>
+  {% if upcoming_truncated %}{% call components.notice() %}Se muestran las primeras 6 ejecuciones previstas. Hay más dentro del horario configurado; guardar conserva la programación completa.{% endcall %}{% endif %}
+  {% if upcoming %}
+  {% call components.table('Próximas ejecuciones previstas') %}
+    <tr><th>Hora local</th><th>UTC</th><th></th></tr>
+    {% for u in upcoming %}<tr><td>{{ u.local }}</td><td>{{ u.utc_label }}</td>
+      <td>{% if not u.exists %}{% call components.badge(tone="warn") %}no existe: se omitirá{% endcall %}{% elif u.late %}{% call components.badge(tone="warn") %}ya pasada, dentro de tolerancia{% endcall %}{% endif %}</td></tr>{% endfor %}
+  {% endcall %}
+  {% else %}<p class="badge warn">No queda ninguna ejecución futura.</p>{% endif %}
+  <form method="post" action="{{ '/schedules/' ~ clone_sid ~ '/clone' if clone_sid else ('/schedules/' ~ sid ~ '/edit' if sid else '/schedules') }}" class="stack">
+    {{ components.csrf_field() }}
+    <input type="hidden" name="request_key" value="{{ request_key }}">
+    {% if clone_sid %}<input type="hidden" name="clone_sid" value="{{ clone_sid }}">{% elif sid %}<input type="hidden" name="sid" value="{{ sid }}">{% endif %}
+    {% if sid or clone_sid %}<input type="hidden" name="expected_revision" value="{{ expected_revision or '' }}">{% endif %}
+    <textarea name="instructions" hidden>{{ f.instructions }}</textarea>
+    <textarea name="criteria" hidden>{{ f.criteria }}</textarea>
+    {% for k in ["title","objective","project","agent","target_mode","priority","kind","tz","run_at","start","end","interval_n","interval_unit","times","grace_min","pin_terminal","pin_conversation","control_channel_sha256","acceptance_required"] %}
+    <input type="hidden" name="{{ k }}" value="{{ f[k] or '' }}">{% endfor %}
+    {% for d in f.depends_on %}<input type="hidden" name="depends_on" value="{{ d }}">{% endfor %}
+    {% for w in f.weekdays %}<input type="hidden" name="weekdays" value="{{ w }}">{% endfor %}
+    <div class="row">
+    {% if clone_sid %}
+      <button type="submit">Guardar copia pausada</button>
+    {% elif sid %}
+      <button type="submit">Guardar nueva versión</button>
+    {% else %}
+      <button type="submit" name="activate" value="1"{% if not next_on_activation %} disabled{% endif %}>Guardar y activar</button>
+      <button type="submit" name="activate" value="0" class="secondary">Guardar sin activar</button>
+    {% endif %}
+      <button type="submit" formaction="/schedules/form" class="secondary">Volver a editar</button>
+      {% if clone_sid %}<a href="/schedules/{{ clone_sid }}">Cancelar copia</a>{% endif %}
+    </div>
+  </form>
+{% endcall %}
+{% endblock %}

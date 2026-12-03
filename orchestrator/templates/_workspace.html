@@ -1,0 +1,72 @@
+{% import '_components.html' as components with context %}
+{% macro filters_form(filters, cfg, view='', calendar=none, attention_kind='') %}
+<form class="filters" method="get" role="search" aria-label="Filtrar tareas">
+{% if request.query_params.get('goal') %}<input type="hidden" name="goal" value="{{request.query_params.goal}}">{% endif %}{% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+{% if attention_kind %}<input type="hidden" name="kind" value="{{ attention_kind }}">{% endif %}
+{% if view %}{% call components.field("Estado de la tarea") %}<select name="state"><option value="">Todos</option>{% for key,label in columns %}<option value="{{ key }}"{% if filters.state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endcall %}{% endif %}
+{% if filters.execution %}<input type="hidden" name="execution" value="{{ filters.execution }}">{% endif %}
+{% if calendar %}<input type="hidden" name="date" value="{{ calendar.date }}"><input type="hidden" name="period" value="{{ calendar.period }}"><input type="hidden" name="tz" value="{{ calendar.tz }}">{% else %}{% for key in ('date','period','tz') if key in request.query_params %}<input type="hidden" name="{{ key }}" value="{{ request.query_params[key] }}">{% endfor %}{% endif %}
+{% call components.field("Proyecto") %}<select name="project"><option value="">Todos los proyectos</option>{% for p in (scope_projects if scope_projects is defined else cfg.projects.values()) %}<option value="{{ p.id }}"{% if filters.project == p.id %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field("Agente") %}<select name="agent"><option value="">Todos los agentes</option>{% for a in (scope_agents if scope_agents is defined else cfg.agents.values()) %}<option value="{{ a.id }}"{% if filters.agent == a.id %} selected{% endif %}>{{ a.label }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field("Prioridad") %}<select name="priority"><option value="">Todas</option>{% for n in range(-5,6) %}<option value="{{ n }}"{% if filters.priority == n|string %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field("Buscar tarea",class_name="search") %}<input name="q" type="search" value="{{ filters.q }}" placeholder="Título, objetivo o identificador">{% endcall %}
+<button type="submit" class="secondary">Filtrar</button><a class="reset" href="{{ view_link(request.url.path,project='',agent='',priority='',q='',state='',execution='',kind=attention_kind,view=view) }}">Limpiar</a>
+</form>
+{% endmacro %}
+
+{% macro priority_form(t, return_view='') %}
+{% if t.priority_editable and t.priority_authorized %}
+<details class="priority-control"><summary>Cambiar prioridad</summary>
+<form method="post" action="/tasks/{{ t.id }}/priority" aria-label="Prioridad de {{ t.title }}" data-dirty-guard>
+{{ components.csrf_field() }}<input type="hidden" name="base_revision" value="{{ t.revision }}">
+<input type="hidden" name="return_view" value="{{ return_view }}">
+{% if return_view %}{% for k in ('project','agent','priority','q','state','execution') %}<input type="hidden" name="return_{{ k }}" value="{{ filters[k] }}">{% endfor %}{% endif %}
+{% call components.field("Prioridad") %}<select name="priority">{% for n in range(-5,6) %}<option value="{{ n }}"{% if t.priority == n %} selected{% endif %}>{{ n }}{{ ' · más alta' if n == 5 else (' · más baja' if n == -5 else '') }}</option>{% endfor %}</select>{% endcall %}
+<button class="secondary" type="submit">Guardar prioridad</button>
+<small>Ordena esta tarea en cola. No cambia dependencias, no crea ni relanza ejecuciones.</small>
+</form></details>
+{% endif %}
+{% endmacro %}
+
+{% macro task_card(t) %}
+<article class="task-card" data-task-id="{{ t.id }}">
+<h3><a href="/tasks/{{ t.id }}">{{ t.title }}</a></h3>
+<p class="card-meta">▱ {{ t.project_label }}</p><p class="card-meta">♧ {{ t.agent_label }}</p>
+{% call components.badge(tone="priority") %}Prioridad {{ t.priority }}{% endcall %}
+{% if t.pending_deps %}<p class="hint">Espera {{ t.pending_deps|length }} dependencia(s)</p>{% endif %}
+{% if t.job %}{% set resolution=t.job.history_resolution %}{% if resolution and resolution.state != 'unlinked' %}{{ components.state_next(resolution.label, resolution.next_step, '/jobs/' ~ t.job.id, 'Ver resolución y evidencia') }}{% else %}{{ components.state_next(STATUS_ES.get(t.job.status, t.job.status), '', '/jobs/' ~ t.job.id ~ '#wait-explanation', 'Ver estado y siguiente paso') }}{% endif %}{% if t.job.task_revision != t.revision %}<p class="hint">Ejecución de la versión {{ t.job.task_revision }} de tarea; versión actual {{ t.revision }}.</p>{% endif %}{% if t.job.uncertain %}<p class="danger-note">Conciliar antes de repetir</p>{% endif %}{% endif %}
+{% for s in t.schedules %}<div class="schedule-mini">{% if not s.spec %}<strong class="danger-note">Horario no interpretable</strong><a href="/schedules/{{ s.id }}">Revisar registro conservado</a>{% else %}{% call components.badge(tone='ok' if s.state == 'active' else '') %}{{ 'Recurrente' if s.spec.kind != 'once' else 'Una vez' }}{% endcall %}<p>Horario: {{ SCHED_STATE_ES.get(s.state,s.state) }}</p>{% if s.next_fire_utc %}<a href="/schedules/{{ s.id }}">{{ local_label(s.next_fire_utc,s.spec.tz) }}</a><small>{{ s.spec.tz }}</small>{% else %}<a href="/schedules/{{ s.id }}">Ver programación</a>{% endif %}{% endif %}</div>{% endfor %}
+{% if t.last_job and t.recurring %}<p class="hint">Última ejecución: {{ STATUS_ES.get(t.last_job.status,t.last_job.status) }}. No cierra la recurrencia.</p>{% endif %}
+{% if t.job and (t.job.blocked_reason or t.job.status_detail) %}<p class="hint">{{ t.job.blocked_reason or t.job.status_detail }}</p>{% endif %}
+{% if t.column == 'finished' %}<p class="hint">No quedan repeticiones previstas. Consulta los recibos y ejecuciones: horario finalizado no significa entrega aceptada.</p>{% endif %}
+{% if t.job and t.job.acceptance and t.job.acceptance.required %}<p class="hint"><a href="/jobs/{{ t.job.id }}#local-acceptance">{{ t.job.acceptance.label }}</a></p>{% elif t.column == 'done' %}<p class="badge ok">Entrega técnica</p>{% endif %}
+{{ priority_form(t,'board') }}
+<div class="card-actions">{% if not t.job %}<a href="/tasks/{{ t.id }}">Ver tarea →</a>{% endif %}</div>
+</article>
+{% endmacro %}
+
+{% macro agents_table() %}
+{% call components.table('Agentes y reservas') %}<thead><tr><th>Agente</th><th>Proyecto</th><th>Estado en Herdr</th><th>Reserva</th></tr></thead><tbody>
+{% for a in cfg.agents.values() if not filters.agent or a.id == filters.agent %}{% for pid in a.projects if not filters.project or pid == filters.project %}{% set st=statuses.get(a.herdr_name(pid),{}) %}<tr><td><strong>{{ a.label }}</strong><small>{{ a.herdr_name(pid) }}</small></td><td>{{ cfg.projects[pid].label }}</td><td>{{ st.status or 'Sin consulta' }}{% if st.pane %}<small>{{ st.pane }}</small>{% endif %}</td><td>{% set r=reservations.get('agent:' ~ a.id) %}{% if r %}<a href="/jobs/{{ r }}">{{ r }}</a>{% else %}Sin reserva{% endif %}</td></tr>{% endfor %}{% endfor %}
+</tbody>{% endcall %}<p class="hint">Sin reserva no significa agente disponible. Inactivo no significa trabajo completado.</p>
+{% endmacro %}
+
+{% macro calendar_view(compact=false) %}
+<div class="section-heading"><h2>{{ 'Agenda del día' if compact else 'Agenda' }}</h2>{% call components.badge() %}{{ calendar.tz }}{% endcall %}</div>
+{% if not compact %}<form method="get" class="calendar-controls"><input type="hidden" name="view" value="agenda">{% for k in ('project','agent','priority','q') %}<input type="hidden" name="{{ k }}" value="{{ filters[k] }}">{% endfor %}{% call components.field("Desde") %}<input type="date" name="date" value="{{ calendar.date }}" required>{% endcall %}{% call components.field("Vista") %}<select name="period"><option value="day">Día</option><option value="week"{% if calendar.period == 'week' %} selected{% endif %}>Semana</option></select>{% endcall %}{% call components.field("Zona IANA") %}<input name="tz" value="{{ calendar.tz }}" required>{% endcall %}<button class="secondary" type="submit">Ver agenda</button></form>
+<div class="row calendar-nav"><a href="{{ view_link(view='agenda',date=calendar.prev_date,period=calendar.period,tz=calendar.tz) }}">← Anterior</a><strong>{{ calendar.date }}</strong><a href="{{ view_link(view='agenda',date=calendar.next_date,period=calendar.period,tz=calendar.tz) }}">Siguiente →</a></div>{% endif %}
+<p class="hint">Hora prevista y envío real por separado. Las horas futuras son previsiones, no ejecuciones confirmadas.</p>
+{% if calendar.projection_unknown %}{% call components.notice() %}<p>Hay horarios no interpretables en este periodo. No se muestran sus predicciones; se conservan las ocurrencias registradas.</p><ul>{% for s in calendar.projection_unknown %}<li><a href="/schedules/{{ s.id }}">Revisar {{ s.id }}</a></li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% if calendar.truncated %}{% call components.notice() %}Vista limitada a 300 previsiones por programación. Reduce el intervalo a un día.{% endcall %}{% endif %}
+{% if calendar.entries %}<ol class="agenda-list">{% for e in (calendar.entries[:8] if compact else calendar.entries) %}<li class="agenda-event {{ e.kind }}"><time>{{ e.label }}</time><div><a href="{{ e.href }}"><strong>{{ e.task.title }}</strong></a><p>{{ e.task.project_label }} · {{ e.task.agent_label }}</p>{% call components.badge() %}{{ 'Prevista' if e.kind == 'planned' else OCC_STATUS_ES.get(e.status,e.status) }}{% endcall %}{% if e.kind == 'recorded' %} · {{ STATUS_ES.get(e.job_status,e.job_status) or 'Sin ejecución' }}{% if e.sent_at %}<small>Envío real: {{ local_label(e.sent_at,calendar.tz) }}</small>{% endif %}{% elif not e.exists %}<small>Hora inexistente: se omitirá</small>{% endif %}</div></li>{% endfor %}</ol>{% if compact and calendar.entries|length > 8 %}<p><a href="{{ view_link(view='agenda') }}">Ver las {{ calendar.entries|length }} entradas</a></p>{% endif %}
+{% else %}{% call components.empty('Sin entradas en este periodo','No hay ocurrencias ni previsiones activas para los filtros elegidos.','▦') %}<a href="/schedules">Consultar programaciones</a>{% endcall %}{% endif %}
+{% endmacro %}
+
+{% macro unreadable_schedule_notice() %}
+{% if unreadable_schedules %}{% call components.panel(tone='alert') %}<p>Hay horarios no interpretables. Se conservan sus ocurrencias registradas, pero no se calculan fechas futuras a partir de datos dañados.</p><ul>{% for s in unreadable_schedules %}<li><a href="/schedules/{{ s.id }}">Revisar {{ s.id }}</a></li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% endmacro %}
+
+
+{% macro unreadable_execution_notice() %}
+{% if unreadable_executions %}{% call components.panel(tone='alert') %}<p>Hay recibos o decisiones de ejecución no interpretables. Se conservan los registros; no se deduce éxito ni se inventan opciones a partir de esos datos.</p><ul>{% for j in unreadable_executions %}<li><a href="/jobs/{{ j.id }}">Revisar {{ j.id }}</a></li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% endmacro %}

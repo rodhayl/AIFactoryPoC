@@ -1,0 +1,59 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% set title = {'home':'Ajustes', 'machines':'Máquinas y conexiones', 'system':'Acceso y sistema'}[section] %}
+{% block title %}{{ title }} · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading(title) }}
+{% if section == 'home' %}
+<div class="grid">
+{% for label, href, description in sections %}
+{% call components.panel() %}<h2><a href="{{ href }}">{{ label }}</a></h2><p>{{ description }}</p>{% endcall %}
+{% endfor %}
+</div>
+<p><a href="/settings/access">Cambiar identidades de acceso privado</a></p>
+{% elif section == 'machines' %}
+{% call components.panel('Máquinas registradas') %}
+{% if machines %}
+{% call components.table('Máquinas y alcance registrado') %}
+<thead><tr><th scope="col">Máquina</th><th scope="col">Estado del registro</th><th scope="col">Proyectos autorizados</th><th scope="col">Última comprobación de capacidades</th></tr></thead>
+<tbody>{% for machine in machines %}<tr>
+<th scope="row"><a href="/machines/{{ machine.id|urlencode }}">{{ machine.label }}</a></th>
+<td>{{ machine_status[machine.status][0] if machine.status in machine_status else 'Desconocido' }}</td>
+<td>{{ machine.projects|join(', ') or 'Sin proyectos autorizados' }}</td>
+<td>{{ machine.observed_at|ts if machine.observed_at else 'Sin comprobar' }}</td>
+</tr>{% endfor %}</tbody>
+{% endcall %}
+{% else %}<p>El inventario está vacío.</p>{% endif %}
+<p><a href="/machines#new-machine">Añadir máquina</a> · <a href="/machines">Consultar agentes y sesiones</a></p>
+{% endcall %}
+{% call components.panel('Conexiones Git') %}
+<p><a href="/bridges">Ver buzones, ramas y estado</a> · <a href="/bridges/git/new">Configurar un canal Git</a></p>
+<p><a href="/settings/projects">Ver las conexiones y frecuencias de un proyecto</a></p>
+{% endcall %}
+{% else %}
+{% call components.panel('Acceso privado') %}
+<p><a href="/settings/access">Administrar las identidades autorizadas en AIO</a></p>
+<p><a href="/settings/machines">Ver el alcance autorizado por máquina</a></p>
+{% endcall %}
+<p><a href="/settings/supervision">Configurar fases de supervisión y pruebas</a></p>
+<section class="card" id="agy-tools"><h2>Herramientas de Antigravity (AGY)</h2>
+{% if agy_policy is none %}<p>No se pudo verificar el ajuste. Se conserva el modo con permisos.</p>{% else %}
+<p><strong>{{'Activado: ejecutar sin preguntar' if agy_policy.enabled else 'Desactivado: solicitar permiso'}}</strong></p>
+{% if not agy_policy.enabled %}<p>El agente probablemente se detendrá cuando necesite permiso para usar una herramienta.</p>{% endif %}
+<p>Activarlo aplica <code>--dangerously-skip-permissions</code> a los próximos procesos AGY de esta instancia, incluidos sus alias. El proveedor podrá ejecutar comandos y editar archivos sin preguntar con los permisos del proceso. No cambia sesiones en curso, otros proveedores ni la configuración de Antigravity fuera de AIO.</p>
+{% if login in cfg.allowed_logins %}<form method="post" action="/settings/system/agy-tools">{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{agy_policy.revision}}"><input type="hidden" name="enabled" value="{{'0' if agy_policy.enabled else '1'}}"><button type="submit">{{'Desactivar y solicitar permisos' if agy_policy.enabled else 'Activar para todos los AGY de esta instancia'}}</button></form>{% endif %}{% endif %}</section>
+{% call components.panel('Valores del servidor') %}
+<dl>
+<dt>Zona horaria predeterminada de las programaciones</dt><dd>{{ cfg.default_tz }} · Configuración del servidor</dd>
+<dt>Intervalo del reloj de AIO</dt><dd>{{ cfg.scheduler_tick_s }} s · Configuración del servidor</dd>
+<dt>Llamadas a modelos de revisión</dt><dd>{{ 'Habilitadas con confirmación' if cfg.review_allow_calls else 'Desactivadas' }} · Configuración del servidor</dd>
+<dt>Cola de despachos de AIO</dt><dd>{{ 'Pausada' if queue_paused else 'Habilitada' }} · <a href="/operation#dispatch-status">Ver controles de despacho</a></dd>
+</dl>
+{% endcall %}
+{% call components.panel('Mantenimiento') %}
+<ul>
+<li><a href="/operation/maintenance">Copias y recuperación de AIO</a></li>
+<li><a href="/operation">Estado y diagnóstico</a></li>
+</ul>
+{% endcall %}
+{% endif %}
+{% endblock %}

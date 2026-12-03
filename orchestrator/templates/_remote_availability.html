@@ -1,0 +1,18 @@
+{% import '_components.html' as components with context %}
+{% call components.panel('Estado observado de agentes', id='remote-availability') %}
+<p>Consulta de disponibilidad mediante el adaptador configurado (<code>discover_agents</code>). No envía tareas, no crea agentes ni hilos y no amplía el alcance autorizado. Conexión, capacidades, autorización y actividad son señales diferentes.</p>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/availability" data-remote-availability>
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ machine.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}"><button type="submit"{% if not machine.capabilities %} disabled{% endif %}>Consultar agentes ahora</button>
+</form>
+{% if not machine.capabilities %}<p>Verifica primero las capacidades para fijar los vínculos esperados.</p>{% endif %}
+{% for project in observed_availability %}
+<h3>{{ project.project_id }}</h3>
+<p><strong>Fecha de consulta:</strong> {% if project.checked_at is not none %}{{ project.checked_at|ts }} ({{ project.age_label }}){% else %}Sin consulta de agentes{% endif %}. Observación retenida, no estado en vivo.</p>
+{% if project.diagnostic %}<p role="status">{{ project.diagnostic }}</p>{% endif %}
+{% if project.agents %}{% call components.table('Identidad y actividad observadas · ' ~ project.project_id) %}
+<thead><tr><th>Destino registrado</th><th>Autorización central</th><th>Identidad observada</th><th>Actividad observada</th></tr></thead><tbody>
+{% for agent in project.agents %}<tr><td>{{ agent.project_id }} / {{ agent.agent_id }}{% if agent.profile %} · {{ agent.profile }}{% endif %}<br>Hilo: <code>{{ agent.thread_id or 'Sin vínculo verificado' }}</code></td><td>{{ 'Autorizado' if agent.authorized else 'No autorizado' }}<br>Máquina: {{ remote_status.get(machine.status, ('Estado desconocido', ''))[0] }}</td><td>{{ agent.identity_label }}</td><td>{{ agent.phase_label }}{% if agent.diagnostic_label %}<br><small>{{ agent.diagnostic_label }}</small>{% endif %}</td></tr>{% endfor %}
+</tbody>{% endcall %}{% else %}<p>No hay vínculos registrados para observar. La ausencia de registros no acredita disponibilidad.</p>{% endif %}
+{% endfor %}
+<p class="hint">Cero encargos no significa agente libre. Inactivo o turno terminado es sólo el estado observado en esa consulta, no disponibilidad garantizada. El preflight del puente comprueba de nuevo identidad, actividad, reservas y trabajo pendiente inmediatamente antes del envío. No se acepta ninguna entrega por observar este estado.</p>
+{% endcall %}

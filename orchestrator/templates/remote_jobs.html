@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% block title %}Trabajos · {{ machine.label }} · AIOrchestrator{% endblock %}
+{% block content %}
+{% call components.page_heading('Trabajo de ejecutores externos', machine.label, 'AGENTES') %}<div class="row"><a class="button" href="#remote-job-form">Nuevo encargo</a><a href="/machines/{{ machine.id|urlencode }}">Configuración de la máquina</a></div>{% endcall %}
+<p>El orquestador conserva el encargo, su identidad y sus recibos. Enviar no acredita ejecución. El éxito técnico no acepta una entrega ni libera dependencias. La revisión Jev, si existe, es sólo asesoramiento.</p>
+{% if errors %}{% call components.notice('alert') %}<h2>No se completó la solicitud</h2><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul><p>Revisa el resultado conservado antes de repetir una acción. Si un envío quedó incierto, consulta su retorno: no lo vuelvas a enviar.</p><a href="/machines/{{ machine.id|urlencode }}/jobs">Recargar la versión actual</a>{% endcall %}{% endif %}
+{% if job_warnings %}{% call components.notice('alert') %}<h2>Registros retenidos no interpretables</h2><p>Se muestran los encargos legibles. Algunos registros no se pueden proyectar o comprobar como dependencias; no se han reparado, eliminado ni aceptado.</p><ul>{% for warning in job_warnings %}<li><code>{{ warning.source }}</code> · <code>{{ warning.record_id }}</code>: {{ warning.message }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% set editing_draft = errors or draft.title or draft.instructions or draft.criteria %}
+<details class="workflow-details" id="remote-create" {% if editing_draft %}open{% else %}data-remember-open{% endif %}><summary>Preparar un encargo o una programación</summary>
+{% call components.panel('Encargar o programar trabajo autorizado', id='remote-job-form') %}
+<p>Cero encargos no significa agente libre. <a href="/machines/{{ machine.id|urlencode }}#remote-availability">Consultar el estado observado del agente</a>. El puente repite la comprobación de identidad, actividad y reservas inmediatamente antes del envío; una observación anterior no la sustituye.</p>
+<p>Selecciona la combinación exacta de proyecto, agente e hilo anunciada por el puente y autorizada en esta máquina. No se crean hilos alternativos ni se inicia otra sesión.</p>
+{% if machine.status != 'ready' %}<p class="danger-note">La máquina no está habilitada para nuevos despachos. Puedes preparar una programación pausada si el destino sigue verificado. <a href="/machines/{{ machine.id|urlencode }}">Revisar configuración y estado</a>.</p>{% endif %}
+{% if not targets %}<p>No hay destinos de despacho autorizados y verificados. Verifica el puente y configura el alcance antes de enviar.</p>{% endif %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/jobs/preview" class="stack" data-remote-dispatch data-remote-schedule-form>
+{{ components.csrf_field() }}<input type="hidden" name="request_key" value="{{ draft.request_key }}">
+{% with preview_mode=true %}{% include '_remote_job_fields.html' %}{% endwith %}
+<div class="row"><button type="submit"{% if not targets %} disabled{% endif %}>Revisar antes de guardar</button><a href="/machines/{{ machine.id|urlencode }}/jobs">Descartar borrador</a></div><p class="hint">Revisar no crea ni envía trabajo. Podrás confirmar o volver a editar.</p>
+</form>
+{% endcall %}
+</details>
+{% set anchors = namespace(tasks=[], job_tasks=[]) %}
+{% for job in jobs %}{% if job.identity and job.identity.task_id %}{% set anchors.job_tasks = anchors.job_tasks + [job.identity.task_id] %}{% endif %}{% endfor %}
+{% call components.panel('Programaciones de esta máquina', id='remote-schedules') %}
+<p>Son las mismas programaciones de la <a href="/agenda">agenda general</a>, no otro reloj. Pausar no cancela lo ya encolado o enviado. Al reanudar no se recuperan los instantes de la pausa.</p>
+{% if schedules %}{% call components.table('Programaciones remotas en la cola general') %}<thead><tr><th>Tarea y horario</th><th>Estado</th><th>Próximo instante previsto</th><th>Acción</th></tr></thead><tbody>
+{% for schedule in schedules %}<tr id="schedule-{{ schedule.id }}"><td>{% if schedule.task_id not in anchors.job_tasks and schedule.task_id not in anchors.tasks %}<span id="task-{{ schedule.task_id }}"></span>{% set anchors.tasks = anchors.tasks + [schedule.task_id] %}{% endif %}{{ schedule.title or schedule.task_id }}<br>{{ schedule_description(schedule.spec_json) }}<br><code>{{ schedule.id }}</code></td><td>{{ {'active':'Activa','paused':'Pausada','finished':'Sin próximos disparos'}.get(schedule.state, schedule.state) }}</td><td>{{ schedule_next(schedule) if schedule.state == 'active' else 'Sin disparo activo' }}<br><small>Previsión, no envío acreditado</small></td><td>
+<div class="row"><a href="/machines/{{ machine.id|urlencode }}/schedules/{{ schedule.id|urlencode }}/edit">Editar</a><a href="/machines/{{ machine.id|urlencode }}/schedules/{{ schedule.id|urlencode }}/clone">Clonar</a></div>
+{% if schedule.state in ('active','paused') %}<form method="post" action="/machines/{{ machine.id|urlencode }}/schedules/{{ schedule.id|urlencode }}/action">{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ schedule.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}"><input type="hidden" name="action" value="{{ 'pause' if schedule.state == 'active' else 'resume' }}"><button type="submit">{{ 'Pausar programación' if schedule.state == 'active' else 'Reanudar programación' }}</button></form>{% endif %}
+{% if schedule.state == 'active' and schedule.next_fire_utc %}<form method="post" action="/machines/{{ machine.id|urlencode }}/schedules/{{ schedule.id|urlencode }}/action">{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ schedule.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}"><input type="hidden" name="action" value="skip"><button type="submit">Omitir próxima ocurrencia</button></form>{% endif %}
+</td></tr>{% endfor %}</tbody>{% endcall %}{% else %}<p>Sin programaciones remotas guardadas para esta máquina.</p>{% endif %}
+{% endcall %}
+{% set technical_labels = {'dispatching':'Intento de envío registrado', 'sent':'Llamada enviada; ejecución no acreditada', 'unknown':'Resultado incierto; no reenviar', 'queued':'En cola remota', 'running':'En ejecución', 'blocked':'Bloqueado', 'succeeded':'Éxito técnico', 'failed':'Fallo técnico'} %}
+{% set acceptance_labels = {'NOT_REVIEWED':'Pendiente de aceptación', 'ACCEPTED':'Aceptación registrada', 'REJECTED':'Rechazada'} %}
+{% for job in jobs %}
+{% if job.primary_job_id %}<span id="primary-job-{{ job.primary_job_id }}"></span>{% endif %}
+{% if job.identity and job.identity.task_id and job.identity.task_id not in anchors.tasks %}<span id="task-{{ job.identity.task_id }}"></span>{% set anchors.tasks = anchors.tasks + [job.identity.task_id] %}{% endif %}
+{% include '_remote_ticket_content.html' %}
+
+{% else %}{{ components.empty('Sin encargos remotos.', 'Esta lista no importa ni altera los encargos locales existentes.') }}{% endfor %}
+{% endblock %}

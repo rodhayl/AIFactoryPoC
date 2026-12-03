@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% import '_workspace.html' as ui with context %}
+{% block title %}Atención · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading(attention_labels[kind][0] if kind else 'Asuntos que requieren atención') }}
+<p><a href="{{ view_link('/') }}">Volver a Resumen</a></p>
+<nav class="view-tabs" aria-label="Tipo de atención">
+<a href="{{ view_link('/attention') }}"{% if not kind %} aria-current="page"{% endif %}>Todos ({{ attention_counts.total }})</a>
+{% for key, label in attention_labels.items() %}<a href="{{ view_link('/attention', kind=key) }}"{% if key == kind %} aria-current="page"{% endif %}>{{ label[0] }} ({{ attention_counts[key] }})</a>{% endfor %}
+</nav>
+{% if overview_warnings %}{{ components.badge('Algunos registros no son interpretables', tone='warn') }}{% endif %}
+{{ ui.filters_form(filters, cfg, attention_kind=kind) }}
+{% include '_attention_rows.html' %}
+{% include '_work_pager.html' %}
+{% endblock %}

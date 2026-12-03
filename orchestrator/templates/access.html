@@ -1,0 +1,44 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Acceso privado · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Acceso privado', 'Quién puede entrar y gestionar AIOrchestrator con Tailscale.', 'AJUSTES') }}
+<p><a href="/settings/models">← Modelos y proveedores</a> · <a href="/settings/review-limits">Límites de revisión</a></p>
+{% if request.query_params.get('notice') == 'saved' %}{% call components.notice() %}Lista guardada y efectiva para las siguientes peticiones, sin reinicio. No se han cambiado Tailscale, red ni trabajos en curso.{% endcall %}{% endif %}
+{% if request.query_params.get('notice') == 'unchanged' %}{% call components.notice() %}La lista vigente ya coincide con el cambio confirmado. No se ha repetido ningún cambio.{% endcall %}{% endif %}
+{% if errors %}{% call components.panel('No se ha guardado', tone='alert') %}<ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul><p>Se conserva tu borrador y su revisión original. <a href="/settings/access">Recargar la lista vigente</a> para resolver un conflicto.</p>{% endcall %}{% endif %}
+{% call components.panel('Lista vigente') %}
+<p>Revisión {{ access.revision }}. Origen: {{ 'configuración de arranque, todavía sin cambios desde la GUI' if access.source == 'config' else 'lista guardada desde la GUI' }}.</p>
+<ul>{% for identity in access.logins %}<li>{{ identity }}{% if identity == login %} <strong>(tu identidad)</strong>{% endif %}</li>{% endfor %}</ul>
+<p>Cada identidad admitida puede gestionar esta lista y las funciones disponibles de AIO. Los controles de proyectos y operaciones siguen aplicándose. Añadir una identidad no la añade al tailnet.</p>
+{% if access_required %}<p>Identidades que deben conservarse por la política de acceso:</p><ul>{% for identity in access_required %}<li>{{ identity }}</li>{% endfor %}</ul>{% endif %}
+{% endcall %}
+{% if proposal %}
+{% call components.panel('Confirma este cambio de acceso') %}
+<p>Este guardado cambia quién puede entrar en AIO. Revisa exactamente las altas y bajas:</p>
+<p>Propuesta sobre la revisión {{ draft.revision }}. Si otra persona guarda antes, se rechazará sin sobrescribir su cambio.</p>
+<h3>Añadir</h3><ul>{% for identity in proposal.added %}<li>{{ identity }}</li>{% else %}<li>Ninguna</li>{% endfor %}</ul>
+<h3>Retirar</h3><ul>{% for identity in proposal.removed %}<li>{{ identity }}</li>{% else %}<li>Ninguna</li>{% endfor %}</ul>
+<h3>Lista completa resultante</h3><ul>{% for identity in proposal.logins %}<li>{{ identity }}</li>{% endfor %}</ul>
+<p>Las bajas se rechazan en las siguientes peticiones. No se cancelan trabajos ni peticiones que ya hayan pasado el control. La lista persiste tras reiniciar. Tu identidad se conserva.</p>
+<form method="post" action="/settings/access/save">{{ components.csrf_field() }}
+<input type="hidden" name="logins" value="{{ draft.logins }}"><input type="hidden" name="revision" value="{{ draft.revision }}"><input type="hidden" name="request_key" value="{{ draft.request_key }}"><input type="hidden" name="confirmation" value="{{ proposal.confirmation }}">
+<button type="submit" name="confirm" value="1">Confirmar cambio de acceso</button>
+</form>
+<p><a href="#access-editor">Volver a editar el borrador</a> · <a href="/settings/access">Cancelar sin guardar</a></p>
+{% endcall %}
+{% endif %}
+{% call components.panel('Editar identidades') %}
+<form id="access-editor" method="post" action="/settings/access/preview">{{ components.csrf_field() }}
+<input type="hidden" name="revision" value="{{ draft.revision }}"><input type="hidden" name="request_key" value="{{ draft.request_key }}">
+{% call components.field('Una identidad Tailscale por línea, exactamente como aparece en Tailscale') %}<textarea name="logins" rows="6" required autocomplete="off" spellcheck="false">{{ draft.logins }}</textarea>{% endcall %}
+<p>Se conservan mayúsculas y minúsculas. No incluyas claves, tokens ni nombres mostrados. No puedes vaciar la lista ni quitarte a ti mismo.</p>
+<button type="submit">Revisar cambios sin guardar</button>
+</form>
+{% endcall %}
+{% call components.panel('Historial de acceso') %}
+<p>Últimos 20 cambios; el registro completo se conserva. Previsualizar, cancelar o repetir un guardado ya aplicado no crea otra entrada.</p>
+{% call components.table('Cambios de identidades autorizadas') %}<thead><tr><th>Fecha</th><th>Actor y revisión</th><th>Antes</th><th>Después</th></tr></thead><tbody>
+{% for change in access_history %}<tr><td>{{ change.at|ts }}</td>{% if change.unreadable %}<td colspan="3">Registro no interpretable, conservado para revisión.</td>{% else %}<td>{{ change.by }} · {{ change.revision }}</td><td><ul>{% for identity in change.before %}<li>{{ identity }}</li>{% endfor %}</ul></td><td><ul>{% for identity in change.after %}<li>{{ identity }}</li>{% endfor %}</ul></td>{% endif %}</tr>{% else %}<tr><td colspan="4">Sin cambios de acceso desde la GUI.</td></tr>{% endfor %}
+</tbody>{% endcall %}
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Límites de revisión · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Límites de revisiones por proyecto', 'Admisión de operaciones de revisión que realiza AIO. No controla procesos ni facturas de agentes externos.', 'CONFIGURACIÓN PRIVADA') }}
+<p><a href="/settings/projects?project={{ project|urlencode }}">Ajustes del proyecto</a> · <a href="/settings/models">Modelos de revisión</a> · <a href="/reviews">Revisiones</a></p>
+<form method="get" action="/settings/review-limits">{% call components.field('Proyecto') %}<select name="project">{% for id,p in projects.items() %}<option value="{{ id }}"{% if id == project %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>{% endcall %}<button>Consultar</button></form>
+{% if saved %}{% call components.notice() %}Política guardada. No se ha llamado a un proveedor, ampliado cuota, reintentado ni detenido un agente.{% endcall %}{% endif %}
+{% if errors %}{% call components.panel(tone='alert') %}<h2>Revisa los límites</h2>{% for error in errors %}<p>{{ error }}</p>{% endfor %}<p>Se conserva el borrador no sensible y su revisión original; no se ha guardado. <a href="/settings/review-limits?project={{ project }}">Recargar política vigente</a> antes de resolver un conflicto.</p>{% endcall %}{% endif %}
+{% call components.panel('Estado conservado') %}
+<p>Día UTC {{ limits.day }}: {{ limits.calls_today }} admisiones, {{ limits.active }} llamadas con efecto pendiente o incierto. Reserva declarada acumulada: {{ limits.reserved }} {{ limits.policy.currency }}; {{ limits.unpriced_calls }} llamadas sin reserva/moneda compatible conocida. Factura del proveedor: UNKNOWN. Cuota del proveedor: UNKNOWN.</p>
+{% if limits.cooldown_until %}<p>Espera tras 429 vigente hasta {{ limits.cooldown_until|ts }}. Al vencer sólo se permiten nuevas solicitudes explícitas; no se repite la anterior.</p>{% endif %}
+<p>Muestra del controlador, no del destino: memoria disponible {{ limits.metrics.memory_mb if limits.metrics.memory_mb is not none else 'UNKNOWN' }} MiB; disco de revisiones libre {{ limits.metrics.disk_mb if limits.metrics.disk_mb is not none else 'UNKNOWN' }} MiB; carga1min/CPU {{ limits.metrics.load_per_cpu if limits.metrics.load_per_cpu is not none else 'UNKNOWN' }}. CPU/RAM/GPU y gasto de agentes externos: UNKNOWN.</p>
+{% endcall %}
+{% call components.panel('Política explícita de nuevas admisiones') %}
+<p>Vacío conserva ausencia de límite adicional (UNCONFIGURED), no cuota infinita ni coste cero. No se añaden valores al instalar. Cambiar el perfil no reinicia los contadores. Reducir límites no cancela llamadas ni libera incertidumbre.</p>
+{% set form_policy = draft if draft is defined else limits.policy %}
+<form method="post" action="/settings/review-limits">{{ components.csrf_field() }}<input type="hidden" name="project" value="{{ project }}"><input type="hidden" name="revision" value="{{ form_policy.revision }}">
+{% set labels = {'max_concurrent':'Máximo de operaciones reales pendientes simultáneas', 'max_calls_day':'Máximo de operaciones admitidas por día UTC', 'cooldown_429_s':'Espera mínima tras 429, segundos', 'min_memory_mb':'Memoria disponible mínima del controlador, MiB', 'min_disk_mb':'Disco libre mínimo del almacén de revisiones, MiB', 'max_load_per_cpu':'Carga 1 minuto / CPU máxima del controlador', 'currency':'Moneda de las reservas declaradas (tres letras)', 'daily_budget':'Presupuesto diario de admisión, no factura', 'call_allowance':'Reserva monetaria declarada por llamada, no tarifa inferida'} %}
+{% for field in fields %}{% call components.field(labels[field]) %}<input name="{{ field }}" value="{{ form_policy[field] if form_policy[field] is not none else '' }}" maxlength="40"{% if field != 'currency' %} inputmode="decimal"{% endif %}>{% endcall %}{% endfor %}
+<p>Moneda, presupuesto y reserva se configuran juntos. Una admisión corresponde a una operación de revisión AIO, no a cada petición HTTP interna de LiteLLM/System One. El libro no mide ese número interno ni la facturación. AIO consume toda la reserva antes de invocar la operación y no la devuelve por error o timeout. La factura real puede diferir: esta contabilidad limita admisiones según el importe declarado, no impone un techo al proveedor. Sin precio/contrato verificado no se afirma coste real. Las llamadas previas sin importe impiden verificar un presupuesto para ese día; no se convierten en cero.</p>
+<p>Los umbrales locales son muestras de admisión, no límites duros de RAM/CPU ni de los agentes. Si se configura un umbral y no puede medirse, la llamada nueva se bloquea. No se mata ningún proceso. Timeout sólo limita la espera del cliente; una llamada incierta conserva su plaza. No hay reenvíos ni ampliación automática de cuota.</p>
+<button type="submit">Guardar límites sin ejecutar</button></form>
+{% endcall %}
+{% endblock %}

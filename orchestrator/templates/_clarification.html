@@ -1,0 +1,26 @@
+{% set cv = job.clarification_view %}
+{% if cv and (cv.question or cv.attempts or cv.unreadable) %}
+<details open data-clarification><summary>Pregunta del agente · responder sin crear otro encargo</summary>
+<p>Este trabajo admite respuestas de datos por su canal de aclaraciones. No sirve para aprobar permisos, responder avisos de seguridad ni crear otro encargo.</p>
+{% set q = cv.question %}
+{% if q and q.question_id %}<p>Pregunta <code>{{ q.question_id }}</code> · SHA256 <code>{{ q.question_sha256 }}</code> · estado {{ q.state }}.</p><pre class="out">{{ q.text }}</pre>{% endif %}
+{% if q and q.state in ['UNKNOWN','BLOCKED'] and not q.question_id %}<p class="hint">Aclaración {{ q.state }}. No hay una pregunta verificable para responder.</p>{% endif %}
+{% for a in cv.attempts %}<p role="status"><strong>{{ {'AVAILABLE':'Respuesta disponible para el helper','READ':'El helper ha leído la respuesta; no acredita ejecución','UNCERTAIN':'Depósito incierto: consultar sin reenviar','BLOCKED':'No depositada: bloqueo previo al transporte'}.get(a.answer_state, 'Estado desconocido') }}</strong> · <code>{{ a.answer_id }}</code> · SHA256 <code>{{ a.answer_sha256 }}</code>.</p>{% endfor %}
+{% if clarification_job_id == job.id and errors %}<p class="danger-note">Borrador no aplicado. Conserva su identidad y revisión original; recarga para revisar la observación actual antes de cambiarlo.{% if clarification_draft.redacted %} No se vuelve a mostrar texto con posible secreto.{% elif clarification_draft.partial %} El borrador excedía el tamaño y sólo se conservan los primeros 8000 caracteres.{% endif %}</p>{% endif %}
+{% if cv.can_answer %}
+{% set d = clarification_draft if clarification_job_id == job.id else {} %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/jobs/{{ job.id|urlencode }}/answer-clarification{% if standalone %}?detail=1{% endif %}" class="stack">
+{{ components.csrf_field() }}
+<input type="hidden" name="revision" value="{{ d.revision if d else job.revision }}">
+<input type="hidden" name="request_key" value="{{ d.request_key if d else (cv.retry_answer_id or remote_request_key()) }}">
+<input type="hidden" name="question_id" value="{{ d.question_id if d else q.question_id }}">
+<input type="hidden" name="expected_question_sha256" value="{{ d.expected_question_sha256 if d else q.question_sha256 }}">
+{% call components.field('Respuesta para este agente (sin secretos)') %}<textarea name="answer_text" rows="4" maxlength="8000" required>{{ d.answer_text if d else '' }}</textarea>{% endcall %}
+{% call components.field() %}<input type="checkbox" name="confirm_factual" value="yes" required> Confirmo que son datos del alcance ya autorizado, no una aprobación, permiso nuevo, cambio de seguridad o encargo distinto.{% endcall %}
+<button type="submit">Enviar respuesta a este mismo trabajo</button><a href="/machines/{{ machine.id|urlencode }}/jobs#job-{{ job.id|urlencode }}">Cancelar o recargar sin enviar</a>
+</form>
+{% elif clarification_job_id == job.id and clarification_draft.answer_text %}<pre class="out">{{ clarification_draft.answer_text }}</pre><a href="/machines/{{ machine.id|urlencode }}/jobs#job-{{ job.id|urlencode }}">Revisar el estado actual sin enviar</a>{% endif %}
+{% if cv.reason %}<p class="hint">{{ cv.reason }}</p>{% endif %}
+<p>Respuesta disponible o leída no equivale a tarea terminada, aceptación o turno libre. El agente conserva sus controles y su encargo original.</p>
+</details>
+{% endif %}

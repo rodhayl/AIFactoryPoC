@@ -1,0 +1,116 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% macro profile_state(p, action, label, confirm=false) %}
+<form method="post" action="/settings/models/state">{{ components.csrf_field() }}
+<input type="hidden" name="id" value="{{ p.id }}">
+<input type="hidden" name="revision" value="{{ p.revision }}">
+<input type="hidden" name="action" value="{{ action }}">
+{% if confirm %}<label><input type="checkbox" name="confirmed" value="yes" required> Eliminar {{ p.label }} y su clave guardada de AIO, si existe.</label>{% endif %}
+<button type="submit" aria-label="{{ label }} {{ p.label }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% macro profile_actions(p) %}
+{% if p.archived %}{{ profile_state(p, 'restore', 'Restaurar') }}
+{% else %}<a href="{{ settings_url }}?edit={{ p.id }}#profile-form" aria-label="Editar {{ p.label }}">Editar</a>
+{{ profile_state(p, 'archive', 'Archivar') }}{% endif %}
+{% if p.id not in used_profiles %}
+<details><summary>Eliminar</summary>{{ profile_state(p, 'delete', 'Eliminar perfil', true) }}</details>
+{% endif %}
+{% endmacro %}
+{% macro last_review(p) %}
+{% set last = last_reviews.get(p.id) %}
+{% if last %}<small>{{ 'Última revisión real de una versión anterior' if last.previous else 'Última revisión real' }} · {{ {'finished':'Respuesta válida','stale':'Respuesta válida para una entrega anterior','error':'Falló','interrupted':'Interrumpida'}.get(last.state) }} · {{ last.checked_at|ts }}</small>{% endif %}
+{% endmacro %}
+{% block title %}Modelos y proveedores · AIOrchestrator{% endblock %}
+{% block content %}
+<p><a href="/settings/supervision#plan-model">Elegir qué perfil planifica y editar las preguntas por etapa</a></p>
+{{ components.page_heading('Modelos y proveedores', 'Configura los modelos que revisan las entregas.') }}
+<p><a href="/settings/review-limits">Límites de revisión por proyecto</a> · <a href="/settings/projects">Ajustes de agentes ejecutores</a></p>
+{% call components.notice() %}Guardar un perfil no llama a ningún proveedor. Las llamadas reales están <strong>{{ 'habilitadas en el servidor, siempre con vista previa y confirmación' if allow_calls else 'desactivadas en el servidor' }}</strong>. La simulación no usa red y no demuestra la precisión de un modelo real.{% endcall %}
+{% set notice = {'saved':'Perfil guardado. No se ha enviado contenido.', 'archive':'Perfil archivado.', 'restore':'Perfil restaurado.', 'delete':'Perfil eliminado.'}.get(request.query_params.get('notice')) %}
+{% if notice %}{% call components.notice() %}{{ notice }}{% endcall %}{% endif %}
+{% if errors %}{% call components.panel('Revisa el perfil', tone='alert') %}<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% call components.panel('Proveedores disponibles', id='model-catalog') %}
+{% call components.table('Catálogo de proveedores de revisión') %}
+<thead><tr><th scope="col">Proveedor</th><th scope="col">Opciones y perfiles</th></tr></thead>
+<tbody>{% for group in catalog %}<tr><th scope="row">{{ group.label }}</th><td>
+{% for entry in group.entries %}
+<div class="row">
+{% if group.entries|length > 1 %}<strong>{{ entry.label }}</strong>{% endif %}
+<span>{{ ('1 perfil activo' if entry.profiles|length == 1 else entry.profiles|length ~ ' perfiles activos') if entry.profiles else 'Sin perfil activo' }}</span>
+{% for saved in entry.profiles %}<a href="{{ settings_url }}?edit={{ saved.id|urlencode }}#profile-form">{{ saved.label }}</a>{% endfor %}
+<a href="{{ settings_url }}?provider={{ entry.id|urlencode }}#profile-form" aria-label="Configurar {{ entry.label }}">{{ 'Añadir perfil' if entry.profiles else 'Configurar' }}</a>
+</div>
+{% endfor %}</td></tr>{% endfor %}</tbody>
+{% endcall %}{% endcall %}
+{% call components.panel('Perfiles activos') %}
+{% if active_models %}
+{% call components.table('Perfiles activos') %}
+<thead><tr><th scope="col">Perfil</th><th scope="col">Proveedor y modelo</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+<tbody>{% for p in active_models %}<tr data-profile="{{ p.id }}">
+<th scope="row">{{ p.label }}</th><td>{{ providers[p.provider].label }}<br><small>{{ p.model }}</small></td>
+<td><strong>{{ {'unsupported':'Configurado, contrato pendiente','sdk_unavailable':'Revisar instalación del SDK','proxy_blocked':'Proxy incompatible: llamadas bloqueadas','credential_missing':'Falta credencial','calls_disabled':'Llamadas apagadas','locally_ready':'Configurado para llamadas reales','invalid_profile':'Perfil no válido'}.get(diagnostics[p.id].status) }}</strong><br>
+<small>{{ 'Credencial guardada' if p.credential_ref else 'Referencia de entorno configurada' if p.key_env else 'Sin credencial configurada' }}</small><br>
+{% if last_reviews.get(p.id) %}{{ last_review(p) }}{% else %}<small>Sin revisión real registrada para esta versión.</small>{% endif %}
+<details><summary>Ver comprobaciones</summary><ul>{% for check in diagnostics[p.id].checks %}<li>{{ check }}</li>{% endfor %}</ul></details></td>
+<td>{{ profile_actions(p) }}</td></tr>{% endfor %}</tbody>
+{% endcall %}
+{% else %}<p>Añade un perfil para usar un modelo en tus revisiones.</p>{% endif %}
+<p><a href="/reviews">Bandeja de revisiones</a></p>
+{% endcall %}
+<details class="workflow-details" id="review-archive" {% if request.query_params.get('notice') == 'archive' %}open{% endif %}>
+<summary>Perfiles archivados ({{ archived|length }})</summary>
+{% if archived %}<p>Al restaurar un perfil, vuelve a estar disponible para nuevas revisiones.</p>
+{% call components.table('Perfiles archivados') %}
+<thead><tr><th scope="col">Perfil</th><th scope="col">Proveedor o herramienta</th><th scope="col">Acciones</th></tr></thead>
+<tbody>{% for p in archived %}<tr data-profile="{{ p.id }}"><th scope="row">{{ p.label }}</th><td>{{ 'Simulación local' if p.provider == 'simulated' else providers[p.provider].label }}<br>{{ last_review(p) }}</td><td>{{ profile_actions(p) }}</td></tr>{% endfor %}</tbody>
+{% endcall %}
+{% else %}<p>No hay perfiles archivados.</p>{% endif %}
+</details>
+<details class="workflow-details" id="review-tools" {% if simulation %}open{% endif %}><summary>Herramientas de prueba</summary>
+{% if simulations %}{% call components.table('Perfiles de simulación') %}
+<thead><tr><th scope="col">Simulador</th><th scope="col">Escenario</th><th scope="col">Acciones</th></tr></thead>
+<tbody>{% for p in simulations %}<tr data-profile="{{ p.id }}"><th scope="row">{{ p.label }}</th><td>{{ p.model }}</td><td>{{ profile_actions(p) }}</td></tr>{% endfor %}</tbody>
+{% endcall %}{% else %}<p>No hay simuladores activos.</p>{% endif %}
+<p><a href="{{ settings_url }}?tool=simulation#profile-form">Añadir simulador</a></p>
+</details>
+<details class="workflow-details" id="profile-form" {% if profile or simulation %}open{% endif %}>
+<summary>{{ 'Editar simulador' if simulation and editing else 'Nuevo simulador' if simulation else 'Editar perfil' if editing else 'Añadir perfil' }}</summary>
+<form method="post" action="{{ settings_url }}" {% if not simulation %}data-model-settings data-providers="{{ provider_options|tojson|forceescape }}" data-generic-routes="{{ generic_routes|tojson|forceescape }}"{% endif %}>{{ components.csrf_field() }}
+<input type="hidden" name="revision" value="{{ profile.revision if profile else 0 }}">
+{% call components.field('Identificador') %}<input name="id" required pattern="[a-z][a-z0-9_-]{0,39}" value="{{ profile.id if profile else '' }}"{% if editing %} readonly{% endif %}>{% endcall %}
+{% call components.field('Nombre visible') %}<input name="label" required maxlength="80" value="{{ profile.label if profile else '' }}">{% endcall %}
+{% if simulation %}
+<input type="hidden" name="provider" value="simulated">
+<input type="hidden" name="mode" value="simulated">
+{% call components.field('Escenario de simulación') %}<input name="model" required maxlength="160" value="{{ profile.model if profile else 'fixture-v1' }}" aria-describedby="simulation-help">{% endcall %}
+<p class="hint" id="simulation-help">Usa <code>fixture-v1</code> para un caso fijo o <code>random:123</code> para una variante reproducible.</p>
+<button type="submit">Guardar simulador</button>
+{% else %}
+{% call components.field('Proveedor') %}<select name="provider" required>{% for key, p in provider_options.items() %}<option value="{{ key }}"{% if profile and profile.provider == key %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field('Operación') %}<select name="mode" required>{% for key, label in [('systemone','Decisiones nativas (Jev / modelo compatible)'),('completion','Modelo generativo: JSON validado'),('unavailable','Configurado, pendiente de contrato')] %}<option value="{{ key }}"{% if profile and profile.mode == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endcall %}
+<label data-openrouter-picker {% if not profile or profile.provider != 'openrouter' %}hidden{% endif %}>Elegir modelo de OpenRouter
+<select data-openrouter-model><option value="">Selecciona un modelo o escribe su ID debajo</option>{% include '_openrouter_models.html' %}</select></label>
+{% call components.field('Modelo · en OpenRouter usa autor/modelo') %}<input name="model" required maxlength="160" value="{{ profile.model if profile else 'jev-latest' }}" placeholder="jev-latest">{% endcall %}
+{% call components.field('Clave API') %}<input type="password" name="api_key" maxlength="4096" autocomplete="new-password" spellcheck="false" autocapitalize="none" aria-describedby="review-key-help">{% endcall %}
+<p class="hint" id="review-key-help">{% if managed_key %}Hay una clave guardada. Deja el campo vacío para conservarla o escribe otra para sustituirla.{% else %}Opcional si el perfil ya usa una variable de entorno o el servidor local admite acceso sin clave.{% endif %} Guardar una clave no llama al proveedor.</p>
+{% if managed_key %}<label><input type="checkbox" name="remove_key" value="yes"> Retirar la clave guardada. Si hay una variable de entorno configurada, el perfil volverá a usarla.</label>{% endif %}
+<details class="workflow-details"><summary>Opciones avanzadas</summary>
+{% call components.field('Endpoint (vacío: oficial del proveedor)') %}<input name="api_base" maxlength="200" value="{{ profile.api_base if profile else 'https://api.typesafe.ai' }}" placeholder="http://127.0.0.1:8000/v1">{% endcall %}
+{% call components.field('Referencia a una variable de entorno (opcional)') %}<input name="key_env" maxlength="72" value="{{ profile.key_env if profile else '' }}" placeholder="AIORQ_MODEL_JEV_KEY" autocomplete="off">{% endcall %}
+<div class="row">{% call components.field('Tiempo máximo de espera, segundos') %}<input type="number" name="timeout_s" min="1" max="60" value="{{ profile.timeout_s if profile else 30 }}" required>{% endcall %}
+{% set external_completion = profile and profile.mode == 'completion' and not profile.provider.startswith('local_') and profile.provider != 'ollama' %}
+{% call components.field('Máximo de salida (sólo modelos generativos)') %}<input type="number" name="max_tokens" {% if external_completion %}min="1"{% else %}min="128" max="4096"{% endif %} value="{{ profile.max_tokens if profile and profile.max_tokens else '' }}" placeholder="{{'Por defecto del proveedor' if external_completion else '2000'}}">{% endcall %}</div>
+</details>
+<p class="hint" data-model-capability>Elige proveedor, operación y modelo. Configurar un identificador no demuestra disponibilidad ni cuota.</p>
+<p class="hint">Sin fallback ni reintentos automáticos. Los servidores locales deben usar una dirección loopback literal. Los remotos usan su endpoint oficial fijado. El perfil genérico no admite endpoints personalizados; familias sin contrato quedan configuradas sin ejecutar. La clave guardada tiene prioridad sobre la variable de entorno.</p>
+<div class="row"><button type="submit">Guardar perfil sin llamar al modelo</button><a href="{{ settings_url }}#model-catalog">Volver al catálogo</a></div>
+{% endif %}
+</form>
+</details>
+<details class="workflow-details" id="model-capabilities" data-remember-open><summary>Compatibilidad y límites de los proveedores</summary>
+{% call components.panel('Capacidades y límites') %}
+<ul><li>Jev usa decisiones nativas, no chat. OpenAI y OpenRouter admiten modelos generativos o decisiones cuando el modelo elegido ofrezca esa API.</li><li>Ollama y servidores locales compatibles OpenAI usan generación con validación estricta del JSON. vLLM necesita un servidor/modelo que admita System One.</li><li>Google Gemini Decisions usa el adaptador nativo del SDK fijado y su endpoint oficial, separado de Gemini generativo. Los perfiles guardados como pendientes siguen sin ejecutar hasta editarlos explícitamente; no se activan llamadas, credenciales o cuotas al actualizar.</li><li>Genérico LiteLLM acepta cualquier identificador proveedor/modelo para configurar. Sólo ejecuta familias y operaciones verificadas con destino fijo; Azure, Vertex, Bedrock, OAuth y otras configuraciones adicionales quedan pendientes, sin resolver credenciales ambientales ni iniciar sesión.</li><li>No se consultan catálogos ni se prueba conectividad al guardar. Un perfil válido no garantiza que el modelo esté disponible, tenga cuota o soporte la operación.</li><li>La revisión no cambia estados, no crea tickets, no concede permisos y no bloquea las dependencias actuales. Es una recomendación separada.</li></ul>
+{% endcall %}
+</details>
+<script src="/static/settings.js" defer></script>
+{% endblock %}

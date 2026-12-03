@@ -1,0 +1,53 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}{{ project.label }} · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading(project.label) }}
+<nav class="section-jumps" aria-label="Destinos del proyecto">
+<a href="/projects">Todos los proyectos</a>
+<a href="{{ view_link(view='list') }}">Trabajo del proyecto</a>
+<a href="/agenda?project={{ project.id|urlencode }}">Agenda</a>
+<a href="/schedules?project={{ project.id|urlencode }}">Programaciones</a>
+{% if project.id in cfg.projects %}<a href="/inbox?project={{ project.id|urlencode }}">Mensajes</a>{% endif %}
+<a href="/evidence?project={{ project.id|urlencode }}">Resultados</a>
+<a href="/projects/{{ project.id|urlencode }}/supervision">Supervisión de encargos</a>
+<a href="/projects/{{ project.id|urlencode }}/integration">Responsable de integración</a>
+<a href="/settings/projects?project={{ project.id|urlencode }}">Ajustes del proyecto</a>
+{% if project.mode == 'control' %}<a href="/projects/{{ project.id|urlencode }}/control">Coordinación CONTROL</a>{% endif %}
+</nav>
+{% if supervised.active or supervised.first or supervised.continued or supervised.no_gain %}
+{% call components.panel('Seguimiento de tareas supervisadas', id='supervision') %}
+<p>Entregas comprobadas al primer intento: {{ supervised.first }} · Tras una continuación: {{ supervised.continued }}.</p>
+<p>Desde que AIO registra el seguimiento: {{ supervised.automatic }} entregas comprobadas tras una continuación automática sin reanudación ni decisión de permiso registradas; {{ supervised.no_gain }} continuaciones evaluadas sin criterios nuevos.</p>
+<ul>{% for r in supervised.active %}<li><a href="/goals/{{r.id|urlencode}}#goal-item-{{r.name|urlencode}}">{{r.objective}} · {{r.name}}</a> ·
+{{r.next_actor}}{% if r.note %} · {{r.note}}{% endif %}</li>{% endfor %}</ul>
+{% endcall %}{% endif %}
+{% call components.panel('Qué requiere atención', id='attention') %}
+{% if overview_warnings %}{{ components.badge('Algunos registros no son interpretables', tone='warn') }}{% endif %}
+{% with attention_rows=overview_attention[:4] %}{% include '_attention_rows.html' %}{% endwith %}
+{% if attention_counts.total > 4 %}<p><a href="{{ view_link('/attention') }}">Ver los {{ attention_counts.total }} asuntos</a></p>{% endif %}
+{% endcall %}
+<div class="grid">
+{% call components.panel('Trabajo abierto') %}
+<ul class="condensed-list">{% for t in open_tasks[:6] %}{% set step = task_step(t) %}
+<li><a href="/tasks/{{ t.id|urlencode }}">{{ t.title }}</a> · {{ dict(columns)[t.column] }}
+<small><a href="{{ step[1] }}">{{ step[0] }}</a></small></li>
+{% else %}<li>No hay tareas con ejecución abierta o pendiente de revisión en este registro.</li>{% endfor %}</ul>
+<p><a href="{{ view_link(view='list') }}">Ver {{ cards|length }} tareas del proyecto</a></p>
+{% endcall %}
+{% call components.panel('Última ejecución con resultado') %}
+{% if last_delivery %}
+<p><a href="/jobs/{{ last_delivery.id|urlencode }}#result">{{ last_delivery.title }}</a></p>
+<p>AIO registró {{ STATUS_ES.get(last_delivery.status, last_delivery.status) }} · {{ last_delivery.finished_at|ts }}</p>
+{% if last_delivery.acceptance.required %}<p>Decisión del operador · {{ last_delivery.acceptance.label }}</p>{% endif %}
+{% else %}<p>Sin resultado de ejecución vinculado en AIO.</p>{% endif %}
+<p><a href="/evidence?project={{ project.id|urlencode }}">Ver resultados y pruebas</a></p>
+{% endcall %}
+{% call components.panel('Próxima programación') %}
+{% if upcoming %}<p><a href="/schedules/{{ upcoming.id|urlencode }}">{{ upcoming.description }}</a></p>
+<p>{{ local_label(upcoming.next_fire_utc, upcoming.spec.tz) }} · {{ upcoming.spec.tz }}</p>
+{% else %}<p>Sin próxima fecha activa en el registro.</p>{% endif %}
+<p><a href="/schedules?project={{ project.id|urlencode }}">Ver programaciones</a></p>
+{% endcall %}
+</div>
+{% include '_recent_deliveries.html' %}
+{% endblock %}

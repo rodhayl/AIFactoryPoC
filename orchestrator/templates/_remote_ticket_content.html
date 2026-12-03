@@ -1,0 +1,59 @@
+{% call components.panel('' if standalone else job.title, id='job-' ~ job.id) %}
+{% if not standalone %}<p><a href="/machines/{{ machine.id|urlencode }}/jobs/{{ (job.primary_job_id or job.id)|urlencode }}">Abrir ficha de la ejecución</a></p>{% endif %}
+<p class="hint">{{ job.identity.project_id }} · {{ job.identity.agent_id }}</p><details class="explainer"><summary>Identidad y referencias de este encargo</summary><p><code>{{ job.id }}</code> · {{ job.identity.project_id }} / {{ job.identity.agent_id }} / <code>{{ job.identity.thread_id }}</code></p>
+{% if job.id.startswith('queued-') %}<p>Ejecutor configurado para este envío: <strong>{{ job.configured_backend_label or 'No acreditado' }}</strong>. Todavía no demuestra ejecución.</p>{% else %}<p>Ejecutor de este registro: <strong>{{ job.execution_backend_label or 'No acreditado' }}</strong>.</p>{% endif %}
+{% if job.source_channel %}<p>Entrada por el buzón <code>{{ job.source_channel.channel }}</code> · solicitud <code>{{ job.source_channel.request_id }}</code>. Se conserva el mismo encargo.</p>{% endif %}
+<p>Tarea conservada: <code>{{ job.identity.task_id }}</code>{% if job.primary_job_id %} · ejecución principal: <code>{{ job.primary_job_id }}</code> · <a href="/diagnostics/jobs/{{ job.primary_job_id|urlencode }}">Diagnóstico de esta ejecución</a>{% endif %}.</p>
+</details>
+{% if job.status == 'queued' and job.wait_info %}
+{% set owners = job.wait_info.reservations | rejectattr('job_id', 'equalto', job.wait_info.job_id) | list %}
+{% if owners %}<p><strong>Trabajos que conservan una reserva necesaria</strong></p><ul>
+{% for owner in owners | groupby('job_id') %}{% set held = owner.list[0] %}<li>{% if held.owner_status %}<a href="/jobs/{{ owner.grouper|urlencode }}">{{ owner.grouper }}</a> · {{ STATUS_ES.get(held.owner_status, held.owner_status) }}{% else %}<code>{{ owner.grouper }}</code> · ejecución sin localizar{% endif %}</li>{% endfor %}
+</ul>{% endif %}
+{% endif %}
+<details{% if standalone %} id="request"{% endif %}><summary>Encargo y criterios conservados</summary>
+<pre class="out">{{ job.instructions or 'No hay instrucciones legibles conservadas para este registro.' }}</pre>
+<h3>Criterios de esta entrega</h3><ul>{% for criterion in job.criteria %}<li>{{ criterion }}</li>{% else %}<li>No hay criterios legibles conservados.</li>{% endfor %}</ul>
+{% with ticket_note=job.ticket_note, preparation_reason=job.preparation_reason %}{% include '_ticket_preparation.html' %}{% endwith %}
+<h3>Dependencias remotas fijadas</h3><ul>{% for dependency in job.dependencies %}<li><code>{{ dependency }}</code></li>{% else %}<li>Sin dependencias remotas declaradas.</li>{% endfor %}</ul>
+<p class="hint">Corresponde a este encargo guardado, no a un borrador nuevo. Los criterios orientan la revisión; mostrarlos no acredita su cumplimiento.</p>
+</details>
+{% if standalone %}<span id="wait-explanation"></span>{% endif %}{% if job.wait_info %}<details><summary>Estado y motivos de espera conservados</summary>
+<p class="hint">Lectura del registro a {{ job.wait_info.observed_at|ts }}. No consulta al ejecutor ni a un modelo; no cambia la cola.</p>
+<ul>{% for reason in job.wait_info.reasons %}<li>{{ components.state_next(reason.text, reason.next_step) }}</li>{% endfor %}</ul>
+<p>Prioridad {{ job.wait_info.priority }} · intención de envío {{ job.wait_info.send_state }}.</p>
+</details>{% elif job.wait_error %}<p class="danger-note">{{ job.wait_error }}</p>{% endif %}
+<p><strong>Envío/ejecución:</strong> {% if job.id.startswith('queued-') %}{{ STATUS_ES.get(job.status, job.status) }} en la cola principal; no acredita envío al puente{% else %}{{ technical_labels.get(job.status, 'Estado no reconocido') }}{% endif %}. Última consulta: {{ job.updated_at|ts }}.</p>
+{% with resolution=job.history_resolution %}{% include "_history_resolution.html" %}{% endwith %}
+{% if job.local_preclaim_recovery %}<p>Rechazo previo al journal conciliado. Primera entrega pendiente de identidad y disponibilidad reales por la cola normal; no se repitió un prompt ni se aceptó la entrega.</p>{% endif %}
+{% if job.last_error %}<p class="danger-note" role="status">{% if job.local_preclaim_recovery %}Diagnóstico histórico del intento rechazado: {% endif %}{{ job.last_error }}</p>{% endif %}
+{% if job.status in ('unknown','dispatching') %}<p class="danger-note">El efecto del intento no está confirmado. Consultar el retorno no repite el envío.</p>{% endif %}
+{% if job.result and job.result.ack_recovered %}<p>El puente recuperó el turno del intento original mediante la coincidencia de su entrada. No hubo otro envío.</p>{% endif %}
+{% if standalone %}<span id="ticket-update"></span>{% endif %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/jobs/{{ job.id|urlencode }}/refresh{% if standalone %}?detail=1{% endif %}">{{ components.csrf_field() }}<button type="submit">{{ 'Actualizar estado de la cola' if job.id.startswith('queued-') else 'Consultar retorno sin reenviar' }}</button></form>
+{% if job.result_recovery and (job.result_recovery.diagnostic or job.result_recovery.attempts or job.result_recovery.unreadable) %}
+<details open data-result-recovery><summary>Recuperar el recibo del mismo trabajo</summary>
+<p>El agente original puede corregir únicamente el formato o longitud de su recibo. No repite el encargo, no crea otro hilo ni libera reservas. Un acuse de corrección no acredita ejecución terminada ni aceptación.</p>
+{% if job.result_recovery.diagnostic %}
+<p>Resultado observado SHA256: <code>{{ job.result_recovery.diagnostic.source_sha256 }}</code>.</p>
+<ul>{% for issue in job.result_recovery.diagnostic.issues %}<li>{{ issue.code }}{% if issue.criterion_id is defined %} · criterio {{ issue.criterion_id }}{% endif %}{% if issue.actual is defined %}: {{ issue.actual }} / límite {{ issue.limit }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% for attempt in job.result_recovery.attempts %}<p role="status"><strong>{{ ('Petición entregada al agente; retorno actualizado' if job.status in ('succeeded','failed') else 'Petición entregada al agente; esperando recibo válido') if attempt.correction_state == 'DELIVERED' else ('Petición bloqueada antes del envío' if attempt.correction_state == 'BLOCKED' else 'Petición incierta; no reenviar') }}</strong> · <code>{{ attempt.correction_id }}</code>. Consulta el retorno original para comprobar el resultado.</p>{% endfor %}
+{% if job.result_recovery.can_request %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/jobs/{{ job.id|urlencode }}/correct-result{% if standalone %}?detail=1{% endif %}" class="stack">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ job.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}"><input type="hidden" name="expected_result_sha256" value="{{ job.result_recovery.diagnostic.source_sha256 }}">
+{% call components.field() %}<input type="checkbox" name="confirm_correction" value="yes" required> Pedir al mismo agente que corrija sólo este recibo, sin repetir la tarea ni inferir aceptación.{% endcall %}
+<button type="submit">Pedir corrección del recibo</button><a href="/machines/{{ machine.id|urlencode }}/jobs#job-{{ job.id|urlencode }}">Cancelar</a>
+</form>
+{% elif job.result_recovery.reason %}<p class="hint">{{ job.result_recovery.reason }}</p>{% endif %}
+</details>
+{% endif %}
+{% if not standalone %}{% include '_clarification.html' %}{% endif %}
+{% if job.id.startswith('queued-') and job.status == 'queued' and job.can_cancel and job.primary_job_id %}
+<form method="post" action="/jobs/{{ job.primary_job_id|urlencode }}/cancel">{{ components.csrf_field() }}<button type="submit">Cancelar antes del envío</button></form>
+<p class="hint">Cancela sólo esta ejecución aún en la cola principal. No cancela programaciones futuras ni trabajos enviados al puente.</p>
+{% endif %}
+{% if reject_job_id == job.id and errors %}<details open><summary>Borrador de rechazo no aplicado</summary><p>Se conserva tu explicación sin aplicarla a una revisión nueva. Recarga y vuelve a revisar el recibo antes de decidir.</p><pre class="out">{{ reject_draft.evidence }}</pre></details>{% endif %}
+{% set closure = job.closure %}
+{% if not standalone %}{% include '_remote_ticket_result.html' %}{% endif %}
+{% endcall %}

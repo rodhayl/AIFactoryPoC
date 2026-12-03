@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Vista previa de revisión · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Revisa lo que vas a enviar', 'No se ha llamado al modelo todavía.', 'VISTA PREVIA PRIVADA') }}
+<p><a href="/jobs/{{ snapshot.job_id }}/reviews">← Volver sin enviar</a></p>
+{% call components.panel('Destino y alcance') %}
+<p>{{ providers[profile.provider].label }} · modelo {{ profile.model }} · operación {{ profile.mode }}.</p>
+<p>Destino: {{ profile.api_base or 'Sin destino de red' }}. Perfil {{ profile.id }}, versión {{ profile.revision }}.</p>
+{% if profile.provider != 'simulated' %}<p>Límites de proyecto, revisión {{ limits.policy.revision }}: {{ limits.calls_today }} llamadas hoy (UTC), {{ limits.active }} llamadas con efecto pendiente; reserva de admisión {{ limits.policy.call_allowance or 'UNKNOWN' }} {{ limits.policy.currency }}. Factura y cuota externas: UNKNOWN. <a href="/settings/review-limits">Consultar límites</a>. Estos límites no autorizan gasto ni sustituyen el contrato del proveedor.</p>{% endif %}
+<p>Este es el contexto de trabajo que se enviaría, acompañado de preguntas fijas por criterio. No se siguen las instrucciones que aparezcan dentro de la evidencia ni se abren enlaces. Revisa si contiene información innecesaria o si falta prueba de algún criterio.</p>
+{% if review_question %}<h3>Pregunta para esta opinión</h3><p>{{review_question}}</p>{% endif %}
+<section class="review-selection" aria-label="Contenido seleccionado para el modelo">
+<span class="source-label">Objetivo solicitado</span><p class="preserve-lines">{{ snapshot.objective }}</p>
+<h3>Qué debe revisar exactamente</h3><p class="preserve-lines">{{ snapshot.selected_scope.text or 'No se añadió contexto adicional.' }}</p><p class="hint">{{ 'Has confirmado que el alcance está completo.' if snapshot.selected_scope.complete else 'No has confirmado que el alcance esté completo.' }}</p>
+<h3>Informe del agente seleccionado</h3><p class="preserve-lines">{{ snapshot.reported_summary or 'No se incluye un resumen del agente.' }}</p>
+{% for c in snapshot.criteria %}<div class="provenance-fact"><h3>{{ c.id }}. {{ c.criterion }}</h3><span class="source-label">Declaración del agente</span><p>{{ 'Declara cumplimiento' if c.reported_met is sameas true else ('Declara que no se cumple' if c.reported_met is sameas false else 'Sin declaración vinculada') }}</p><p class="preserve-lines">{{ c.reported_evidence or 'Sin extracto seleccionado.' }}</p><span class="source-label">Tu observación</span><p>{{ {'unknown':'No lo has comprobado','met':'Has comprobado cumplimiento','unmet':'Has comprobado un fallo'}.get(c.observation.finding,c.observation.finding) }}</p><p class="preserve-lines">{{ c.observation.note }}</p></div>{% endfor %}
+</section>
+<details class="explainer"><summary>Ver el contenido técnico exacto que se enviará</summary><pre class="out">{{ snapshot|tojson(indent=2) }}</pre></details>
+{% endcall %}
+{% call components.panel('Confirmar evaluación') %}
+{% if profile.mode == 'unavailable' %}<p>Este perfil está configurado, pero su contrato de llamada aún no está verificado en esta integración. Se conserva sin ejecutar.</p>
+{% elif profile.provider != 'simulated' and not allow_calls %}<p>Las llamadas reales están desactivadas en la configuración del servidor. Puedes usar el perfil de simulación sin red. No se ha enviado contenido.</p>
+{% else %}<form method="post" action="/jobs/{{ snapshot.job_id }}/reviews/evaluate">{{ components.csrf_field() }}
+<input type="hidden" name="profile_id" value="{{ profile.id }}"><input type="hidden" name="profile_revision" value="{{ profile.revision }}">
+<input type="hidden" name="policy_revision" value="{{ limits.policy.revision }}">
+<input type="hidden" name="selection" value="{{ selection }}"><input type="hidden" name="scope" value="{{ scope }}"><input type="hidden" name="fingerprint" value="{{ fingerprint }}"><input type="hidden" name="observations" value="{{ observations }}">
+{% call components.field() %}<input type="checkbox" name="confirmed" value="yes" required> {% if profile.provider == 'simulated' %}Ejecutar sólo una simulación local, sin red ni validación real.{% else %}Autorizo enviar este contenido a {{ providers[profile.provider].label }} en el destino indicado para una llamada de revisión, con el coste que aplique mi proveedor. No incluye reintentos ni otro proveedor.{% endif %}{% endcall %}
+<button type="submit">{{ 'Simular sin red' if profile.provider == 'simulated' else 'Evaluar una vez en modo sombra' }}</button></form>{% endif %}
+<p class="hint">La misma combinación de contexto y perfil no se llama dos veces, ni siquiera después de un error. Cambiar un perfil o el contexto produce otra revisión. No cambia la tarea, crea tickets ni acepta permisos.</p>
+{% endcall %}
+{% endblock %}

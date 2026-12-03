@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% block title %}{{ 'Clonar' if clone else 'Editar' }} programación · {{ machine.label }} · AIOrchestrator{% endblock %}
+{% block content %}
+{% call components.page_heading('Clonar programación remota' if clone else 'Editar programación remota', machine.label, 'MISMA COLA Y AGENDA') %}<a href="/machines/{{ machine.id|urlencode }}/jobs#remote-schedules">← Programaciones de la máquina</a>{% endcall %}
+<p>Programación {{ 'de origen' if clone else 'actual' }}: <code>{{ source.id }}</code>. Versión actual de tarea y horario: <code>{{ source.base_revision }}</code>.</p>
+{% if clone %}<p>Se creará una tarea y una programación independientes, pausadas por defecto aunque la original esté activa. No se copian ejecuciones, recibos ni aceptaciones. Revisa la fecha, la zona y el destino antes de guardarla.</p>{% else %}<p>Se edita la versión que abriste: <code>{{ draft.base_revision }}</code>. Cambiar contenido o destino reemplaza sólo las ocurrencias aún sin enviar que correspondan a la revisión anterior; conserva todo el historial y lo ya enviado. La máquina y el proyecto de esta tarea no cambian; puedes elegir otro agente e hilo autorizados del mismo proyecto.</p>{% endif %}
+{% if errors %}{% call components.notice('alert') %}<h2>No se guardó {{ 'la copia' if clone else 'la revisión' }}</h2><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul><p>Se conservan tus campos y la revisión original, sin adoptar una versión nueva silenciosamente.</p><a href="/machines/{{ machine.id|urlencode }}/schedules/{{ source.id|urlencode }}/{{ 'clone' if clone else 'edit' }}">Recargar la versión vigente y descartar este borrador</a>{% endcall %}{% endif %}
+{% if target_missing %}{% call components.notice('alert') %}<p>El destino guardado ya no aparece entre las ternas autorizadas y verificadas. No se sustituye automáticamente. Verifica la máquina o selecciona explícitamente otro destino permitido.</p>{% endcall %}{% endif %}
+{% if machine.status != 'ready' %}<p class="danger-note">La máquina no está habilitada para despachos. Puedes guardar pausada si el destino sigue verificado; activar exige habilitar la máquina.</p>{% endif %}
+{% call components.panel('Contenido y horario') %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/schedules/{{ source.id|urlencode }}/{{ 'clone' if clone else 'edit' }}{% if clone %}?request_key={{ draft.request_key|urlencode }}{% endif %}" class="stack" data-remote-schedule-form data-remote-schedule-editor="{{ 'clone' if clone else 'edit' }}">
+{{ components.csrf_field() }}<input type="hidden" name="request_key" value="{{ draft.request_key }}"><input type="hidden" name="base_revision" value="{{ draft.base_revision }}">
+{% include '_remote_job_fields.html' %}
+<div class="row"><button type="submit"{% if not targets %} disabled{% endif %}>{{ 'Crear copia independiente' if clone else 'Guardar revisión de la programación' }}</button><a href="/machines/{{ machine.id|urlencode }}/jobs#remote-schedules">Cancelar y descartar</a></div>
+</form>
+{% endcall %}
+<p><a href="/agenda">Abrir la agenda general</a>. Guardar no contacta al puente ni ejecuta agentes. Las ocurrencias siguen pasando por el mismo programador y despachador.</p>
+{% endblock %}

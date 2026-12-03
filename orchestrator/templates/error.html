@@ -1,0 +1,10 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block content %}
+{{ components.page_heading('No se pudo completar la acción', eyebrow='REVISAR') }}
+{% call components.panel(tone='alert') %}
+  
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  <p><a href="{{ return_url or '/' }}">{{ return_label or 'Volver' }}</a></p>
+{% endcall %}
+{% endblock %}

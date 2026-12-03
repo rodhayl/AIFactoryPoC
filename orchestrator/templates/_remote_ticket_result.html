@@ -1,0 +1,31 @@
+{% if standalone %}<span id="ticket-result"></span><span id="result"></span><span id="local-acceptance"></span>{% endif %}
+{% if job.queue_execution %}<p><strong>Ejecución terminada; turno libre.</strong> {{ 'Entrega aceptada' if closure and closure.dependency_satisfied else ('Entrega rechazada' if closure and closure.acceptance == 'REJECTED' else 'Entrega pendiente de revisión') }}. La aceptación y las dependencias se comprueban por separado.</p>{% endif %}
+{% if closure %}
+<span class="source-label">Declarado por el ejecutor</span><p><strong>Resultado del recibo:</strong> {{ technical_labels.get(closure.technical_status, 'Sin resultado técnico verificado') }}.</p>
+<span class="source-label">Decisión de una persona</span><p><strong>Aceptación:</strong> {{ acceptance_labels.get(closure.acceptance, 'No verificada') }}. <strong>Puede desbloquear dependencias:</strong> {{ 'sí' if closure.dependency_satisfied else 'no' }}.</p>
+{% if closure.control_state %}<p><strong>Cierre CONTROL del propietario:</strong> <code>{{ closure.control_state }}</code>. {% if closure.control_state == 'ACCEPTED_PENDING' %}Aceptación pendiente de cierre completo. No es FINISHED ni libera dependencias.{% endif %} La pantalla observa el estado; no sustituye a su propietario.</p>{% endif %}
+{% if not closure.integrity %}<p class="danger-note">No se puede verificar la integridad del recibo. {{ closure.error or '' }} No se ofrece aceptar esta entrega.</p>{% endif %}
+{% if closure.receipt %}<p>{{ closure.receipt.summary }}</p><details><summary>Recibo y evidencia retenida</summary><p>SHA256 del recibo: <code>{{ closure.receipt_sha256 }}</code></p>
+{% for evidence in closure.receipt.evidence %}<details><summary>{{ evidence.kind }} · {{ evidence.id }}</summary><p>SHA256: <code>{{ evidence.sha256 }}</code></p><pre class="out">{{ evidence.content }}</pre></details>{% endfor %}</details>{% endif %}
+{% if standalone and job.criteria %}<details><summary>Criterios acordados de esta ejecución</summary><ol>{% for criterion in job.criteria %}<li>{{ criterion }}</li>{% endfor %}</ol></details>{% endif %}
+{% if closure.advice %}<details><summary>Opiniones de modelos · no aceptan la entrega</summary>{% for advice in closure.advice %}<p><strong>{{ advice.review_id }}</strong>{% if advice.stale %} · No corresponde al recibo actual{% endif %}</p><pre class="out">{{ advice.recommendation }}</pre>{% endfor %}</details>{% endif %}
+{% if closure.acceptance == 'REJECTED' %}<p>Rechazo registrado por {{ closure.accepted_by }} · {{ closure.accepted_at|ts }}.</p><p class="preserve-lines">{{ closure.acceptance_note }}</p><p class="hint">Se conserva el resultado técnico. No satisface futuras dependencias ni deshace trabajos ya enviados.</p>{% endif %}
+{% if closure.dependency_satisfied %}<p>Aceptada por {{ closure.accepted_by }} · {{ closure.accepted_at|ts }}.</p><p class="preserve-lines">{{ closure.acceptance_note }}</p>
+{% elif closure.can_accept and closure.integrity %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/jobs/{{ job.id|urlencode }}/accept{% if standalone %}?detail=1{% endif %}" class="stack" data-remote-accept>
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ accept_draft.revision if accept_job_id == job.id else closure.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}">
+{% call components.field('Evidencia que has comprobado para aceptar esta entrega') %}<textarea name="evidence" maxlength="4000" rows="3" required>{{ accept_draft.evidence if accept_job_id == job.id else '' }}</textarea>{% endcall %}
+{% call components.field() %}<input type="checkbox" name="confirm_accept" value="yes" required> He revisado esta evidencia y acepto esta entrega concreta. Podrá desbloquear sus dependencias.{% endcall %}<button type="submit">Aceptar entrega revisada</button>
+</form>
+{% else %}<p>Falta un resultado técnico satisfactorio con evidencia íntegra y, si corresponde, el cierre FINISHED del propietario CONTROL. No se acepta ni se desbloquean dependencias.</p>{% endif %}
+{% if closure.integrity and closure.receipt and closure.acceptance != 'REJECTED' %}
+<details><summary>{{ 'Retirar aceptación de esta entrega' if closure.dependency_satisfied else 'Registrar rechazo de esta entrega' }}</summary>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/jobs/{{ job.id|urlencode }}/reject{% if standalone %}?detail=1{% endif %}" class="stack" data-remote-reject>
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ reject_draft.revision if reject_job_id == job.id else closure.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}">
+{% call components.field('Evidencia o motivo del rechazo de esta entrega') %}<textarea name="evidence" maxlength="4000" rows="3" required>{{ reject_draft.evidence if reject_job_id == job.id else '' }}</textarea>{% endcall %}
+<p>El rechazo conserva el resultado técnico y el historial. Impide que esta entrega satisfaga futuras dependencias; no deshace trabajos ya enviados ni vuelve a ejecutarlos.</p>
+{% call components.field() %}<input type="checkbox" name="confirm_reject" value="yes" required> Confirmo el rechazo de esta entrega concreta y la retirada de su aceptación, si la tenía.{% endcall %}
+<button type="submit" class="secondary">{{ 'Retirar aceptación y registrar rechazo' if closure.dependency_satisfied else 'Registrar rechazo' }}</button>
+</form></details>
+{% endif %}
+{% else %}<p>No hay un recibo de cierre verificado. La respuesta al envío no sustituye el retorno ni la aceptación.</p>{% endif %}

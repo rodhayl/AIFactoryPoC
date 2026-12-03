@@ -1,0 +1,24 @@
+{% set coverage = critique.coverage|default({}) %}
+<aside class="plan-reading" aria-labelledby="reading-title">
+<h2 id="reading-title">Segunda lectura de Gemma</h2>
+{% if critique.state=='ready' %}<p class="reading-verdict">{{critique.findings|length}} {{'cambio propuesto' if critique.findings|length==1 else 'cambios propuestos'}}</p>
+{% elif critique.state=='unavailable' %}<p>Revisión incompleta. Puedes editar el borrador o aprobarlo.</p>
+{% elif critique.state=='busy' %}<p>Gemma espera un turno libre.</p>
+{% elif not coverage %}<p>Lectura local pendiente.</p>{% endif %}
+<ol class="review-stages">
+<li><strong>Cobertura de las entregas</strong>
+{% if coverage %}<details><summary>Ver valoración de {{coverage|length}} {{'tarjeta' if coverage|length==1 else 'tarjetas'}}</summary><ul>
+{% for card in plan if card.id in coverage %}<li><a href="#plan-{{card.id}}">{{card.id}} · {{card.title}}</a><small>{{coverage[card.id]}}</small></li>{% endfor %}</ul></details>
+{% else %}<small>{{'En revisión' if critique.state=='working' else 'Sin valoración registrada'}}</small>{% endif %}</li>
+<li><strong>Contraste con el encargo</strong><small>{% if critique.state=='ready' %}{{'Gemma encontró cambios concretos.' if critique.findings else 'Gemma no identificó un cambio concreto tras contrastar los criterios.'}}{% elif critique.state in ('checking','challenge') %}{{'En revisión' if critique.state=='checking' else 'Pendiente de contraste'}}{% else %}Sin conclusión registrada{% endif %}</small></li>
+</ol>
+{% if critique.check_coverage %}<details><summary>Qué pruebas cubren la objeción</summary>
+{% for entry in critique.check_coverage.values() %}<p>{{entry.requirement}} · {{entry.status}}</p>
+<ul>{% for check in entry.checks %}<li>{{check.input}} → {{check.action}} · {{check.target}} debe mostrar {{check.expected}}</li>{% endfor %}</ul>{% endfor %}</details>{% endif %}
+{% for finding in critique.findings %}
+<section class="review-proposal"><h3><a href="#plan-{{finding.target.split('.')[0]}}">{{finding.target.split('.')[0]}} · {{'Entrega' if finding.target.endswith('.entrega') else 'Criterio ' ~ finding.target.split('.')[1][1:]}}</a></h3>
+<p>{{finding.risk}}</p><details><summary>Comparar con el original</summary><p><strong>Pediste</strong><br>{{finding.requirement}}</p><p><strong>En el plan</strong><br>{{finding.original}}</p></details>
+<p><strong>Propuesta de Gemma</strong><br>{{finding.replacement}}</p>
+<label><input type="checkbox" form="draft-plan" name="use_reading" value="{{finding.target}}"> Incorporar este cambio al guardar o aprobar</label></section>
+{% endfor %}
+</aside>

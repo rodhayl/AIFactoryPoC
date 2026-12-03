@@ -1,0 +1,14 @@
+#!/bin/sh
+# Select the already installed isolated interpreter, not a downloaded executable.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -e "$root/.aio-install.json" ] || [ -L "$root/.aio-install.json" ]; then
+    exec "$root/python.sh" -m orchestrator.remote_bridge "$@"
+fi
+if [ ! -x "$root/.venv/bin/python" ]; then
+    printf '%s\n' 'Falta el entorno Python del checkout. Prepáralo con ./install.sh desde este directorio:' "$root" >&2
+    printf '%s\n' 'Este comando sólo consulta el entorno; no instala herramientas, credenciales ni red.' >&2
+    exit 2
+fi
+cd -- "$root"
+exec "$root/.venv/bin/python" -m orchestrator.remote_bridge "$@"

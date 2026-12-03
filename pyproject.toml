@@ -1,0 +1,22 @@
+[project]
+name = "aiorchestrator"
+version = "0.9.0"
+description = "Private native and remote agent orchestrator (LangGraph + SQLite)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "langgraph",
+  "langgraph-checkpoint-sqlite",
+  "starlette",
+  "uvicorn",
+  "jinja2",
+  "python-multipart",
+  "apscheduler>=3.11,<4",
+  "litellm==1.111.0.dev4",
+  "websockets==17.4",
+]
+
+[dependency-groups]
+dev = ["pytest", "httpx", "socksio==1.0.0"]
+
+[tool.uv]
+package = false

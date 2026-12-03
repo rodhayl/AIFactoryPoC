@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Canal Git remoto · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Editar contrato Git' if edit else 'Nuevo canal Git remoto', 'Repositorio privado → cola remota → recibos Git', 'ALCANCES EXPLÍCITOS') }}
+<p>Se guarda deshabilitado. No instala software, clona repositorios, crea credenciales ni envía trabajo. La ruta Git central no es el directorio donde se ejecuta la aplicación remota. Usa un mirror o checkout ya accesible para el servicio y un destino existente.</p>
+{% if errors %}<div role="alert"><h2>No se guardó el canal</h2><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" class="stack">{{ components.csrf_field() }}
+<input type="hidden" name="revision" value="{{ draft.revision }}"><input type="hidden" name="request_key" value="{{ draft.request_key }}">
+{% for name,label,placeholder in [('project_id','Proyecto remoto','sampleproject'),('path','Ruta Git en el coordinador','/ruta/al/mirror-existente'),('remote','Remoto Git existente','origin'),('remote_url','URL exacta del repositorio privado, sin credenciales','https://github.com/propietario/repositorio.git'),('branch','Rama de entrada','coordination/aio-requests'),('control_path','Manifiesto de solicitudes','docs/coordination/AIO_REQUESTS.json'),('results_branch','Rama de recibos, distinta de entrada','work/aio-results'),('results_dir','Directorio de recibos','docs/coordination/AIO_RESULTS'),('machine_id','Identidad de máquina existente',''),('agent_id','Agente remoto existente','codex'),('thread_id','Hilo remoto existente',''),('baseline_commit','Commit completo del último inventario conciliado',''),('poll_seconds','Intervalo Git en segundos','60'),('stop_path','STOP existente opcional, ruta absoluta','')] %}
+{% call components.field(label) %}<input name="{{ name }}" value="{{ draft[name] or ('60' if name=='poll_seconds' else '') }}" placeholder="{{ placeholder }}"{% if name!='stop_path' %} required{% endif %}{% if edit and name=='project_id' %} readonly{% endif %}>{% endcall %}
+{% endfor %}
+<input type="hidden" name="scope" value="application_tests">
+{% call components.field('Trabajo adicional ya autorizado, separado por comas') %}<input name="allowed_work_scopes" value="{{ draft.allowed_work_scopes or '' }}" placeholder="research, implementation, correction, deployment">{% endcall %}
+{% call components.field('Revisión de autorización (aumentar al cambiar alcances)') %}<input name="authorization_revision" type="number" min="0" value="{{ draft.authorization_revision or 0 }}">{% endcall %}
+<p>Vacío mantiene sólo pruebas de aplicación. Estos campos registran autorización previa del propietario, no la conceden por sí mismos. <code>deployment</code> sólo permite despliegues expresamente solicitados en el encargo. No cambian identidad, baseline ni historial del canal.</p>
+<details><summary>Máquinas registradas: referencia, no autorización nueva</summary>{% for machine in machines %}<p><code>{{ machine.id }}</code> · {{ machine.label }} · {{ machine.status }} · proyectos {{ machine.projects|join(', ') }}</p>{% else %}<p>No hay máquinas registradas. Puedes guardar un borrador deshabilitado; su uso exige un destino verificado y autorizado.</p>{% endfor %}</details>
+<p>El baseline declara que los encargos presentes en ese commit ya están conciliados y no deben ejecutarse otra vez. Después se conservan solicitudes e IDs; modificar un ID no autoriza otro despacho. Un cambio de identidad exige canal pausado y trabajo anterior cerrado; sus datos se conservan.</p>
+{% call components.field() %}<input type="checkbox" name="confirm_scope" value="yes" required> He revisado este repositorio privado, ramas y destino. Los alcances adicionales indicados están autorizados por el propietario y reutilizan los accesos existentes. No introduciré claves ni secretos.{% endcall %}
+<div class="row"><button type="submit">Guardar deshabilitado</button>
+{% if draft.project_id %}<a href="/settings/projects?project={{ draft.project_id|urlencode }}">Volver a los ajustes del proyecto</a>
+{% else %}<a href="/bridges">Cancelar y descartar</a>{% endif %}</div>
+</form>{% endblock %}

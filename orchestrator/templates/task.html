@@ -1,0 +1,24 @@
+{% import '_components.html' as components with context %}
+{% extends 'base.html' %}{% import '_workspace.html' as ui with context %}
+{% block title %}{{ task.title }} · AIOrchestrator{% endblock %}
+{% block content %}<p><a href="/tasks">← Tareas y entregas</a></p>
+{{ components.page_heading(task.title, task.project_label ~ ' · ' ~ task.agent_label ~ ' · versión de tarea ' ~ task.revision, 'TAREA · ' ~ task.id) }}
+<p><a href="/projects/{{ task.project_id|urlencode }}">Proyecto {{ task.project_label }}</a></p>
+{% for card in goal_cards %}
+<p><a href="/goals/{{ card.goal|urlencode }}#goal-item-{{ card.name|urlencode }}">Ver estado y pruebas en el objetivo supervisor · {{ card.name }}</a></p>
+{% endfor %}
+{% if request.query_params.get('notice') == 'priority_saved' %}{% call components.notice() %}Prioridad guardada sin crear ni relanzar ejecuciones.{% endcall %}{% endif %}
+{% if workflow %}
+{% if task.target.mode == 'remote_machine' %}
+{% call components.panel('Ejecución registrada') %}
+<p>AIO registró {{ STATUS_ES.get(task.job.status, task.job.status) }} · {{ task.job.updated_at|ts }}</p>
+<p><a href="/jobs/{{ task.job.id|urlencode }}">Abrir la ejecución, su resultado y aceptación</a></p>
+{% endcall %}
+{% else %}{{ components.workflow(workflow) }}{% endif %}
+{% if workflow.task_revision != task.revision %}{% call components.notice() %}La ejecución mostrada usa la versión {{ workflow.task_revision }}; la tarea actual está en la versión {{ task.revision }}. Su resultado y su evaluación no se atribuyen a la versión nueva.{% endcall %}{% endif %}
+{% else %}{% call components.panel('Siguiente paso') %}<p>Esta tarea aún no tiene ejecuciones. Consulta su programación y los criterios antes del primer envío.</p>{% endcall %}{% endif %}
+{% call components.panel() %}<h2>Acciones disponibles</h2>{{ ui.priority_form(task) }}{% if task.job %}<p><a href="/jobs/{{ task.job.id }}">{{ 'Revisar envío incierto' if task.job.uncertain else ('Revisar decisión técnica y evidencia' if task.column == 'review' else 'Ver ejecución y sus acciones') }} →</a></p>{% endif %}{% for s in task.schedules %}<p>{% if s.spec %}<a href="/schedules/{{ s.id }}">Gestionar horario, pausa y próxima ocurrencia →</a> · <a href="/schedules/{{ s.id }}/edit">Editar tarea y programación</a>{% else %}<a href="/schedules/{{ s.id }}">Revisar registro del horario no interpretable →</a>{% endif %}</p>{% endfor %}<p class="hint">Sólo se cambia la prioridad del trabajo aún en cola. Los permisos y las dependencias se siguen comprobando. El estado y el cierre se obtienen de la ejecución, no se fuerzan desde el tablero.</p>{% endcall %}
+{% call components.panel() %}<h2>Objetivo y criterios</h2><p>{{ rev.objective }}</p><ol>{% for c in rev.criteria_json|fromjson %}<li>{{ c }}</li>{% endfor %}</ol><details><summary>Instrucciones de esta versión</summary><pre class="out">{{ rev.instructions }}</pre></details><p class="hint">Prioridad {{ rev.priority }} · Destino {{ 'conversación fijada' if task.target.mode == 'pinned' else ('CONTROL Git' if task.target.mode == 'control' else 'gestionado') }}</p>{% if task.pending_deps %}{% call components.notice() %}Dependencias pendientes: {% for dep in task.pending_deps %}<a href="/tasks/{{ dep }}">{{ dep }}</a> {% endfor %}{% endcall %}{% endif %}{% endcall %}
+{% call components.panel(id='task-schedules') %}<h2>Programaciones · estado independiente</h2>{% for s in task.schedules %}<p><a href="/schedules/{{ s.id }}">{{ s.description }}</a> · {{ SCHED_STATE_ES[s.state] }}{% if s.spec %} · {{ s.spec.tz }}{% endif %}</p>{% if task.recurring %}<p class="hint">Un resultado correcto no cierra esta tarea recurrente.</p>{% endif %}{% else %}<p>Encargo sin programación.</p>{% endfor %}{% endcall %}
+{% call components.panel() %}<h2>Ejecuciones y evidencias</h2>{% call components.table('Ejecuciones y evidencias de la tarea') %}<thead><tr><th>Ejecución</th><th>Versión de tarea usada</th><th>Estado técnico</th><th>Envío real</th><th>Recibo del agente</th><th>Resolución posterior</th></tr></thead><tbody>{% for j in jobs %}<tr><td><a href="/jobs/{{ j.id }}">{{ j.id }}</a></td><td>{{ j.task_revision }}</td><td>{{ STATUS_ES.get(j.status,j.status) }}</td><td>{{ j.sent_at|ts }}</td><td>{{ 'Recibo no interpretable' if j.receipt_unknown else ('Comprobación técnica superada' if j.result and j.result.ok else ('Comprobación técnica no superada' if j.result else 'Sin recibo')) }}</td><td>{% if j.history_resolution %}<a href="/jobs/{{ j.id }}">{{ j.history_resolution.label }}</a>{% else %}No corresponde{% endif %}</td></tr>{% else %}<tr><td colspan="6">Todavía no hay ejecuciones.</td></tr>{% endfor %}</tbody>{% endcall %}<p class="hint">Cada ejecución conserva la versión de tarea que utilizó. El recibo y el éxito técnico no equivalen a aceptación de la entrega; la revisión de entrega es una valoración separada.</p>{% endcall %}
+{% endblock %}

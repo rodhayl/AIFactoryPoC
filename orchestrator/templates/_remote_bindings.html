@@ -1,0 +1,24 @@
+{% import '_components.html' as components with context %}
+{% call components.panel('Añadir proyectos y agentes existentes', id='remote-bindings-wizard') %}
+<p>El inventario sólo ofrece destinos existentes de la configuración remota. Elegirlos no crea otro agente ni otra conversación. La incorporación usa el mismo plan de Lifecycle y conserva vínculos, permisos e historial anteriores.</p>
+{% if admin_profile and 'bindings_inventory' in admin_profile.actions and 'add_bindings' in admin_profile.actions %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/maintenance/prepare">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ machine.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}"><input type="hidden" name="action" value="bindings_inventory"><input type="hidden" name="confirm_ssh" value="yes"><button type="submit">Consultar destinos existentes por SSH</button>
+</form>
+{% if binding_inventory %}
+<p>Inventario retenido: {{ binding_inventory.observed_at|ts }}. No es estado en vivo. Una coincidencia de nombre o ruta sólo ofrece una opción; no concede autorización.</p>
+{% if binding_inventory.diagnostics %}<p role="status">Algún destino no acredita la identidad del ejecutor o un tipo compatible. Los vínculos existentes se conservan como registrados, no verificados. No se exploran procesos ni se crean sustitutos.</p>{% endif %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/bindings/prepare" class="stack" data-bindings-wizard>
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ binding_draft.revision }}"><input type="hidden" name="request_key" value="{{ binding_draft.request_key or remote_request_key() }}"><input type="hidden" name="inventory_id" value="{{ binding_inventory_id }}">
+{% for candidate in binding_inventory.candidates %}
+{% call components.field() %}<input type="checkbox" name="candidate_id" value="{{ candidate.candidate_id }}"{% if candidate.existing %} disabled{% elif candidate.candidate_id in binding_draft.candidates %} checked{% endif %}> {{ candidate.project_id }} / {{ candidate.agent_id }} · <code>{{ candidate.thread_id }}</code> · {{ candidate.backend }}{% if candidate.herdr_name %} / {{ candidate.herdr_name }}{% endif %} {% if candidate.existing %}(Ya vinculado, no se reemplaza){% endif %}<br><small>{{ {'herdr_agent_session':'Identidad nativa declarada por Herdr', 'configured_binding':'Configuración conservada; identidad actual no acreditada', 'control_source':'Fuente CONTROL configurada, no sesión Herdr'}.get(candidate.identity_source, 'Identidad no acreditada') }}</small>{% endcall %}
+{% else %}<p>No hay nuevos destinos verificables para seleccionar. Revisa la configuración local o el hilo nativo existente, sin crear otro para superar el bloqueo.</p>{% endfor %}
+{% call components.field() %}<input type="checkbox" name="allow_dispatch" value="yes"{% if binding_draft.allow_dispatch %} checked{% endif %}> Habilitar despacho para los destinos seleccionados. Sin marcar, se incorporan sólo para observación.{% endcall %}
+{% call components.field() %}<input type="checkbox" name="confirm_handoff" value="yes"> He conciliado los pendientes y confirmado el relevo del propietario del hilo existente. Obligatorio si habilito despacho.{% endcall %}
+{% call components.field() %}<input type="checkbox" name="confirm_scope" value="yes" required> Autorizar estos proyectos exactos centralmente y, sólo si habilito despacho, estos agentes. Conservar todos los permisos y vínculos anteriores. Preparar el plan remoto, no aplicarlo todavía.{% endcall %}
+<div class="row"><button type="submit">Guardar alcance y preparar incorporación</button><a href="/machines/{{ machine.id|urlencode }}#remote-bindings-wizard">Descartar selección</a></div>
+<p class="hint">Antes de incorporar pausa los nuevos trabajos. Aplicar el plan recarga el puente compartido y muestra todos los proyectos afectados. Después verifica capacidades y vuelve a habilitar explícitamente; no se envía una tarea desde este asistente.</p>
+</form>
+{% else %}<p>Consulta el inventario para seleccionar. Abrir o recargar esta página no usa SSH.</p>{% endif %}
+{% else %}<p>Requisito pendiente: el perfil SSH no autoriza inventario e incorporación de vínculos. No se amplían permisos automáticamente.</p>{% endif %}
+{% endcall %}

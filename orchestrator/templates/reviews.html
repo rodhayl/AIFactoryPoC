@@ -1,0 +1,55 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Revisar entrega · AIOrchestrator{% endblock %}
+{% block content %}
+<p><a href="/reviews">← Bandeja de revisiones</a> · <a href="/jobs/{{ snapshot.job_id }}">← Ejecución {{ snapshot.job_id }}</a></p>
+{{ components.page_heading('Opinión del modelo', snapshot.objective, 'VALORACIÓN OPCIONAL') }}
+{{ components.workflow(workflow) }}
+{% call components.notice() %}Esta opinión no acepta la entrega ni cambia la cola. «Completa» significa que el modelo considera suficiente el contenido recibido; no ha comprobado los archivos ni ejecutado las pruebas.{% endcall %}
+{% set progress_labels = {'complete':'Completa según la revisión','partial':'Parcial','incomplete':'Incompleta: criterios pendientes o fallidos','not_started':'No iniciada','in_progress':'En curso','undetermined':'Indeterminada','stale':'Obsoleta: cambió la revisión o evidencia','cancelled':'Cancelada'} %}
+{% set action_labels = {'candidate_for_acceptance':'Candidata a aceptación; sin aceptar automáticamente','propose_continuation':'Proponer continuación de la misma tarea','request_evidence':'Solicitar o contrastar evidencia','human_required':'Resolver bloqueo o permiso fuera del revisor','none':'Sin acción propuesta','wait':'Esperar, sin nuevas llamadas en bucle','review_current_revision':'Revisar el estado vigente','review_effects':'Revisar los efectos ya producidos'} %}
+<div id="review-history"></div>
+{% for r in history %}{% call components.panel(id='review-' ~ r.id) %}
+<h2>{{ 'SIMULACIÓN LOCAL · ' if r.simulated else 'Opinión del modelo · ' }}{{ r.state }}</h2>
+<p>{{ r.created_at|ts }} · {{ r.created_by }} · perfil {{ r.profile_id }}, versión {{ r.profile_revision }}</p>
+<p><strong>Vigencia actual: {{ {'current':'origen sin cambios','stale':'desactualizada; no usar como valoración vigente','unverified':'no comprobable: falta identidad del origen'}.get(r.current_view.freshness) }}</strong>. {% if r.current_view.profile_changed %}El perfil ha cambiado desde esta evaluación; la evidencia histórica conserva el modelo utilizado.{% endif %}</p>
+<details class="explainer"><summary>Origen y referencia de esta valoración</summary><p class="hint">Huella del contexto: {{ r.fingerprint }}. Se conserva el resultado estructurado, no el prompt ni la respuesta cruda.</p></details>
+{% if r.error %}<p>{{ r.error }}</p>{% endif %}
+{% if r.result and r.result.diagnostic %}<p>Diagnóstico: {{ r.result.diagnostic.category }}{% if r.result.diagnostic.http_status %} · HTTP {{ r.result.diagnostic.http_status }}{% endif %}. Coste no confirmado. Sin reintento automático.</p>{% endif %}
+{% if r.result and r.result.audit %}<p>Proveedor {{ r.result.audit.provider }} · modelo solicitado {{ r.result.audit.requested_model }} · modelo efectivo {{ r.result.audit.effective_model or 'no devuelto' }} · contexto {{ r.result.audit.context_bytes }} bytes{% if r.result.audit.duration_ms is defined %} · duración {{ r.result.audit.duration_ms }} ms{% endif %}{% if r.simulated %} · semilla {{ r.result.audit.simulation_seed }}{% endif %}.</p>{% endif %}
+{% if r.result and r.result.progress is defined %}<h3>Resultado guardado: {{ progress_labels.get(r.result.progress, r.result.progress) }}</h3><p>{{ action_labels.get(r.result.recommendation, r.result.recommendation) }}</p>
+{% call components.table('Valoración de criterios') %}<tr><th>Criterio</th><th>Modelo</th><th>Observación</th><th>Fuente</th><th>Contradicción</th></tr>
+{% for c in r.result.criteria %}<tr><td>{{ c.id }}</td><td>{{ {'met':'Cumplido según modelo','missing':'Pendiente','contradicted':'Contradicho','unknown':'Indeterminado'}.get(c.model_label,c.model_label) }}</td><td>{{ {'met':'Cumplimiento observado','unmet':'Fallo observado','unknown':'Sin comprobación'}.get(c.operator_finding) }}</td><td>{{ c.source }}</td><td>{{ 'Sí' if c.conflict else 'No detectada' }}</td></tr>{% endfor %}{% endcall %}
+{% if r.result.proposals %}<h3>Propuestas, no tickets creados</h3><ul>{% for p in r.result.proposals %}<li>{{ p.title }}</li>{% endfor %}</ul>{% endif %}
+<p class="hint">Nunca se aplica esta recomendación a la cola. {{ 'El simulador sólo prueba el recorrido; no demuestra calidad de Jev.' if r.simulated else 'El modelo puede equivocarse; contrasta las fuentes.' }}</p>{% endif %}
+{% endcall %}{% else %}{% call components.empty('Todavía no hay revisiones', 'Prepara una vista previa o usa el simulador sin red.') %}{% endcall %}{% endfor %}
+<details class="workflow-details" id="review-prepare" data-remember-open {% if not history %}open{% endif %}><summary>{{ 'Preparar otra evaluación opcional' if history else 'Preparar una evaluación opcional' }}</summary><p class="hint">{% if history %}Puedes evaluar de nuevo con evidencia o perfil distintos. {% else %}Puedes preparar una primera evaluación o una simulación local. {% endif %}La misma combinación se reutiliza para evitar llamadas duplicadas; las evaluaciones anteriores se conservan.</p>{% call components.panel('Qué quieres que valore el modelo') %}
+<p>Tarea {{ snapshot.task_id }}, versión evaluada {{ snapshot.task_revision }}, versión actual {{ snapshot.current_task_revision }}. Ejecución: {{ snapshot.job_status }}.</p>
+{% if profiles %}
+<form method="post" action="/jobs/{{ snapshot.job_id }}/reviews/preview">{{ components.csrf_field() }}
+{% call components.field('Perfil de revisión') %}
+<select name="profile_id" required>
+{% for simulated, label in [(false, 'Modelos de revisión'), (true, 'Herramientas de prueba')] %}
+{% set group = profiles|selectattr('provider', 'equalto' if simulated else 'ne', 'simulated')|list %}
+{% if group %}<optgroup label="{{ label }}">{% for p in group %}
+<option value="{{ p.id }}" {{'selected' if request.query_params.get('profile')==p.id}}>{{ p.label }}{% if not simulated %} · {{ providers[p.provider].label }}{% endif %}</option>
+{% endfor %}</optgroup>{% endif %}
+{% endfor %}
+</select>{% endcall %}
+<p><a href="/review-profiles">Configurar proveedores y modelos</a>. Las llamadas reales están {{ 'habilitadas con confirmación' if allow_calls else 'desactivadas' }}.</p>
+<p class="hint">Se excluyen transcripciones, archivos, instrucciones completas y credenciales configuradas. El objetivo, los criterios y los extractos del recibo que selecciones sí aparecerán en la vista previa. No pegues secretos. Si falta contexto relevante, añade sólo la evidencia necesaria.</p>
+{% call components.field('Qué debe revisar exactamente') %}<textarea name="scope_text" rows="4" maxlength="6000" placeholder="Resume los requisitos y exclusiones que no estén ya en el objetivo o los criterios. Las instrucciones completas no se envían automáticamente."></textarea>{% endcall %}
+{% call components.field() %}<input type="checkbox" name="scope_complete" value="yes"> El objetivo, los criterios y este contexto contienen todo el alcance que debe evaluarse.{% endcall %}
+<p class="hint">Si no confirmas la suficiencia del alcance, la revisión no recomendará aceptación completa. El detector de secretos sólo cubre patrones comunes; no sustituye revisar la vista previa.</p>
+{% call components.field('Informe del agente que vas a compartir') %}<textarea name="source_summary" rows="3">{{ snapshot.reported_summary }}</textarea>{% endcall %}
+{% for c in snapshot.criteria %}<fieldset><legend>Criterio {{ c.id }}: {{ c.criterion }}</legend>
+<p><strong>Declaración del agente, no verificada:</strong> {{ 'cumplido' if c.reported_met is sameas true else ('no cumplido' if c.reported_met is sameas false else 'sin evaluación vinculada') }}</p>
+{% call components.field('Prueba declarada por el agente que vas a compartir') %}<textarea name="source_{{ c.id }}" rows="3">{{ c.reported_evidence }}</textarea>{% endcall %}
+{% call components.field('Lo que has observado personalmente') %}<select name="finding_{{ c.id }}"><option value="unknown">Sin comprobación suficiente</option><option value="met">He comprobado el cumplimiento</option><option value="unmet">He comprobado que falta o falla</option></select>{% endcall %}
+{% call components.field('Tu prueba: fuente, resultado, fecha y versión') %}<textarea name="note_{{ c.id }}" rows="3" maxlength="2000" placeholder="Ej.: prueba concreta, resultado y revisión. El sistema conserva tu observación, no ejecuta pruebas por ti."></textarea>{% endcall %}
+</fieldset>{% endfor %}
+<button type="submit">Revisar contenido y coste antes de enviar</button>
+</form>
+{% else %}<p><a href="/settings/models">Configura o restaura un perfil</a> para revisar esta entrega.</p>{% endif %}
+{% endcall %}
+</details>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block title %}{{ "Clonar " ~ clone_sid if clone_sid else ("Editar " ~ sid if sid else "Nueva programación") }} · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Clonar programación ' ~ clone_sid if clone_sid else ('Editar programación ' ~ sid if sid else 'Nueva programación'), eyebrow='HORARIOS Y RECURRENCIAS') }}
+<p><a href="{{ '/schedules/' ~ (clone_sid or sid) if (clone_sid or sid) else '/schedules' }}">← Volver</a></p>
+{% if errors %}{% call components.panel(tone='alert') %}<h2>Revisa el formulario</h2><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% call components.panel() %}
+  
+  {% if clone_sid %}<p class="hint">Crearás una tarea y programación nuevas, siempre pausadas. Puedes elegir otro proyecto y agente ya configurados. La original y su historial no cambian; no se copian ejecuciones, recibos ni aceptaciones. Reanudar será una acción aparte.</p>{% endif %}
+  {% if sid %}<p class="hint">Guardar crea una nueva versión. Lo ya enviado no se toca; las ocurrencias pendientes sin enviar de la versión anterior quedan reemplazadas (registradas, no borradas).</p>{% endif %}
+  {% if conflict %}<p class="badge warn">Versión vigente: {{ conflict }} · esta edición partía de {{ base_revision or "—" }}. <a href="/schedules/{{ clone_sid or sid }}/{{ 'clone' if clone_sid else 'edit' }}">Abrir la versión actual</a></p>{% endif %}
+  <p class="hint" id="draft-note" hidden></p>
+  <form method="post" action="/schedules/preview" class="stack" data-draft="{{ 'clone:' ~ clone_sid ~ ':' ~ request_key if clone_sid else ('edit:' ~ sid if sid else 'new') }}" data-base="{{ base_revision or '' }}"{% if server_values or errors %} data-server-values="1"{% endif %}>
+    {{ components.csrf_field() }}
+    <input type="hidden" name="request_key" value="{{ request_key }}">
+    <input type="hidden" name="control_channel_sha256" value="{{ f.control_channel_sha256 or '' }}">
+    {% if clone_sid %}<input type="hidden" name="clone_sid" value="{{ clone_sid }}">{% elif sid %}<input type="hidden" name="sid" value="{{ sid }}">{% endif %}
+    {% if sid or clone_sid %}<input type="hidden" name="base_revision" value="{{ base_revision or '' }}">{% endif %}
+    <fieldset class="stack"><legend>Tarea</legend>
+    {% call components.field("Título") %}<input type="text" name="title" maxlength="120" required value="{{ f.title or '' }}">{% endcall %}
+    {% call components.field("Objetivo") %}<input type="text" name="objective" maxlength="500" value="{{ f.objective or '' }}">{% endcall %}
+    {% call components.field("Proyecto") %}<select name="project" required {% if sid %}disabled{% endif %}>
+        {% for p in cfg.projects.values() %}<option value="{{ p.id }}"{% if f.project == p.id %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+    {% endcall %}
+    {% if sid %}<input type="hidden" name="project" value="{{ f.project }}">{% endif %}
+    {% call components.field("Agente") %}<select name="agent" required>
+        {% for a in cfg.agents.values() %}<option value="{{ a.id }}"{% if f.agent == a.id %} selected{% endif %}>{{ a.label }} ({{ a.projects|join(", ") }})</option>{% endfor %}
+        <option value="control"{% if f.agent == "control" %} selected{% endif %}>Propietario CONTROL existente (no crea un agente)</option>
+      </select>
+    {% endcall %}
+    {% call components.field("Destino") %}<select name="target_mode">
+        <option value="control"{% if f.target_mode == "control" %} selected{% endif %}>Publicar en el CONTROL Git del proyecto (no envía por Herdr)</option>
+        <option value="managed"{% if f.target_mode == "managed" %} selected{% endif %}>Agente gestionado por el orquestador (se arranca si no existe)</option>
+        <option value="pin_current"{% if f.target_mode == "pin_current" %} selected{% endif %}>Fijar la conversación actual de ese agente</option>
+        {% if sid or clone_sid %}<option value="keep"{% if f.target_mode == "keep" %} selected{% endif %}>Mantener la conversación fijada actual</option>{% endif %}
+      </select>
+    {% endcall %}
+    <p class="hint">Los proyectos CONTROL necesitan un canal de publicación configurado y autorizado. La fecha programa su publicación, no garantiza recepción ni comienzo del trabajo. Conservan el propietario existente y sus permisos.</p>
+    <p class="hint">Con conversación fijada, si el agente desaparece, cambia de terminal o de conversación, el encargo se bloquea y no se envía a otra sesión.</p>
+    {% call components.field("Prioridad (-5 a 5)") %}<input type="number" name="priority" min="-5" max="5" value="{{ f.priority or 0 }}">{% endcall %}
+    <div data-dependency-picker class="stack">
+    <div data-dependency-tools hidden>
+      {% call components.field("Buscar dependencias por título o identificador") %}<input type="search" id="dependency-search" data-dependency-search aria-controls="dependency-choices" autocomplete="off" placeholder="Todas las tareas, también las antiguas">{% endcall %}
+      <p class="hint" data-dependency-count role="status" aria-live="polite"></p>
+    </div>
+    {% call components.field("Depende de (éxito técnico y aceptación vigente cuando se haya solicitado)") %}<select name="depends_on" id="dependency-choices" multiple size="6" aria-describedby="dependency-help">
+        {% for t in tasks %}<option value="{{ t.id }}"{% if t.id in (f.depends_on or []) %} selected{% endif %}>{{ t.id }} · {{ t.title }} · Última ejecución: {{ STATUS_ES.get(t.last_status,t.last_status) if t.last_status else "Sin ejecuciones" }}</option>{% endfor %}
+        {% for id in unavailable_dependencies %}<option value="{{ id }}" selected>{{ id }} · Dependencia no disponible: revisa el identificador o retírala expresamente</option>{% endfor %}
+      </select>
+    {% endcall %}
+    <p class="hint" id="dependency-help">Catálogo completo: {{ tasks|length }} tareas disponibles. Usa Ctrl o Cmd para añadir o quitar selecciones. Buscar no quita dependencias; las seleccionadas permanecen visibles. El estado mostrado no cambia la comprobación al ejecutar.</p>
+    {% if unavailable_dependencies %}<p class="badge warn">Hay dependencias no disponibles. Se conservan para que las revises; no se borran automáticamente.</p>{% endif %}
+    </div>
+    {% call components.field("Instrucciones") %}<textarea name="instructions" rows="6" maxlength="8000" required>{{ f.instructions or '' }}</textarea>{% endcall %}
+    {% call components.field("Criterios de aceptación (uno por línea)") %}<textarea name="criteria" rows="3" required aria-describedby="schedule-criteria-help">{{ f.criteria or '' }}</textarea>{% endcall %}
+    <p class="hint" id="schedule-criteria-help">Una comprobación verificable por línea. Describe qué resultado permitiría dar el encargo por terminado.</p>
+    {% call components.field("") %}<span><input type="checkbox" name="acceptance_required" value="1"{% if f.acceptance_required == '1' %} checked{% endif %}> Exigir aceptación humana para liberar tareas dependientes</span>{% endcall %}
+    <p class="hint">Opcional, sólo para esta versión y sus nuevas ejecuciones locales. Una persona deberá comprobar todos los criterios y aceptar la evidencia vigente. Jev no acepta ni cambia la cola. Sin marcar conserva la regla técnica anterior.</p>
+    </fieldset>
+    <fieldset class="stack"><legend>Cuándo</legend>
+    {% call components.field("Zona horaria (IANA)") %}<input type="text" name="tz" required value="{{ f.tz or default_tz }}">{% endcall %}
+    <div class="row">
+      {% call components.field("") %}<span><input type="radio" name="kind" value="once"{% if f.kind == "once" %} checked{% endif %}> Una vez</span>{% endcall %}
+      {% call components.field("") %}<span><input type="radio" name="kind" value="interval"{% if f.kind == "interval" %} checked{% endif %}> Cada X tiempo (intervalo fijo)</span>{% endcall %}
+      {% call components.field("") %}<span><input type="radio" name="kind" value="daily"{% if f.kind == "daily" %} checked{% endif %}> A determinadas horas locales</span>{% endcall %}
+    </div>
+    <div class="stack" data-schedule-kinds="once">
+    {% call components.field("Una vez: fecha y hora local") %}<input type="datetime-local" name="run_at" value="{{ f.run_at or '' }}">{% endcall %}
+    </div>
+    <div class="row" data-schedule-kinds="interval">
+      {% call components.field("Intervalo: cada") %}<input type="number" name="interval_n" min="1" value="{{ f.interval_n or '' }}">{% endcall %}
+      {% call components.field("unidad") %}<select name="interval_unit">{% for u, n in [("min","minutos"),("h","horas"),("d","días")] %}<option value="{{ u }}"{% if f.interval_unit == u %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>{% endcall %}
+    </div>
+    <p class="hint">“Cada 24 horas” cuenta tiempo real desde el inicio (en un cambio de hora se desplaza una hora en el reloj local). “Cada día a las 09:00” usa la opción de horas locales.</p>
+    <div class="stack" data-schedule-kinds="daily">
+    {% call components.field("Horas locales (HH:MM separadas por comas)") %}<input type="text" name="times" value="{{ f.times or '' }}" placeholder="09:00, 18:30">{% endcall %}
+    <div class="row">{% for n in ["lun","mar","mié","jue","vie","sáb","dom"] %}
+      {% call components.field("") %}<span><input type="checkbox" name="weekdays" value="{{ loop.index0 }}"{% if (loop.index0|string) in (f.weekdays or []) %} checked{% endif %}> {{ n }}</span>{% endcall %}{% endfor %}
+    </div>
+    <p class="hint">Sin días marcados: todos los días. Una hora repetida por cambio de hora se ejecuta una sola vez (primera aparición); una hora inexistente se omite y queda registrada.</p>
+    </div>
+    <div class="stack" data-schedule-kinds="interval daily">
+    {% call components.field("Inicio (vacío = ahora)") %}<input type="datetime-local" name="start" value="{{ f.start or '' }}">{% endcall %}
+    {% call components.field("Fin opcional") %}<input type="datetime-local" name="end" value="{{ f.end or '' }}">{% endcall %}
+    </div>
+    {% call components.field("Tolerancia al retraso (minutos)") %}<input type="number" name="grace_min" min="1" max="1440" value="{{ f.grace_min or 15 }}">{% endcall %}
+    </fieldset>
+    <div class="row"><button type="submit">Ver próximas ejecuciones</button>{% if clone_sid %}<a href="/schedules/{{ clone_sid }}">Cancelar copia</a>{% endif %}</div>
+  </form>
+{% endcall %}
+{% endblock %}

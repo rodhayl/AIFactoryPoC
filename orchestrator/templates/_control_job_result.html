@@ -1,0 +1,40 @@
+<section id="control-job-result" data-control-job-result="{{ job.id }}" data-job-result-state="{{ control_job_result.status }}" data-job-result-stale="{{ 'true' if control_job_result.stale else 'false' }}">
+<h3>Resultado de este encargo, independiente del CONTROL global</h3>
+<p role="status"><strong>{{ control_result_guidance.label }}</strong>.</p>
+<p>{{ control_job_result.reason }}</p>
+<p>{{ control_result_guidance.next_step }}</p>
+<p>Última lectura incorporada: {{ control_job_result.last_observed_at|ts }}. Es una lectura de la referencia local, no una comprobación de frescura remota ni actividad actual.</p>
+{% if control_job_result.status == 'REPORTED_COMPLETE' and control_job_result.native and control_job_result.receipt %}
+{% set n = control_job_result.native %}
+<p data-control-job-closure="declared">Declaración <code>{{ n.declaration }}</code> · {{ n.completed_at }}. Job <code>{{ n.identity.job_id }}</code>{% if n.identity.occurrence_id %} · ocurrencia <code>{{ n.identity.occurrence_id }}</code>{% endif %}.</p>
+{% call components.table('Identidad del resultado finito del encargo') %}
+{% if n.binding %}
+<tr><th>Propietario de este resultado</th><td><code>{{ n.binding.expected_owner }}</code></td></tr>
+<tr><th>Fuente fijada</th><td><code>{{ n.binding.source_id }}</code> · <code>{{ n.binding.expected_source }}</code></td></tr>
+<tr><th>Conversación fijada</th><td><code>{{ n.binding.thread_id }}</code></td></tr>
+{% endif %}
+<tr><th>Evento nativo del encargo</th><td><code>{{ n.event_id }}</code>. No es un ACK del puente.</td></tr>
+<tr><th>Commit de la entrega</th><td><code>{{ control_job_result.origin.commit }}</code></td></tr>
+<tr><th>Referencia local observada</th><td><code>{{ control_job_result.origin.ref }}</code></td></tr>
+<tr><th>SHA-256 del payload canónico</th><td><code>{{ control_job_result.result_sha256 }}</code></td></tr>
+<tr><th>Evidencia en ese commit</th><td><code>{{ control_job_result.receipt.path }}</code> · <code>{{ control_job_result.receipt.sha256 }}</code></td></tr>
+{% endcall %}
+{% if control_job_result.receipt.exportable %}<details data-control-job-receipt><summary>Leer evidencia retenida de este encargo</summary><pre class="out">{{ control_job_result.receipt.text }}</pre></details>{% else %}<p>La evidencia no es mostrable; se conservan identidad e integridad, no se exporta su texto.</p>{% endif %}
+<p class="hint">Cumplimiento: UNVERIFIED. Aceptación: NOT_REVIEWED. El hash y la declaración no validan los criterios ni aceptan la entrega. No cambia el éxito técnico, el propietario, la aceptación global ni las dependencias.</p>
+{% endif %}
+{% if control_job_result.stale and control_job_result.last_verified %}
+{% set old = control_job_result.last_verified %}
+<details data-control-job-previous><summary>Resultado anterior conservado, no vigente</summary>
+<p>{{ old.status }} · incorporado {{ old.observed_at|ts }}.</p>
+{% if old.native and old.native.binding %}<p>Propietario histórico: <code>{{ old.native.binding.expected_owner }}</code> · fuente histórica: <code>{{ old.native.binding.source_id }}</code> · origen: <code>{{ old.native.binding.expected_source }}</code> · conversación: <code>{{ old.native.binding.thread_id }}</code>.</p>{% endif %}
+{% if old.origin %}<p>Commit histórico: <code>{{ old.origin.commit }}</code>.</p>{% endif %}
+{% if old.receipt %}<p>Evidencia histórica SHA-256: <code>{{ old.receipt.sha256 }}</code>.</p>{% if old.receipt.exportable %}<pre class="out">{{ old.receipt.text }}</pre>{% endif %}{% endif %}
+</details>
+{% endif %}
+{% if control_job_result.history %}
+<details data-control-job-history><summary>Historial de resultados de este encargo</summary>
+<ul>{% for item in control_job_result.history %}<li>{{ item.observed_at|ts }} · {{ item.status }} · {{ item.reason }}{% if item.receipt %} · <code>{{ item.receipt.sha256 }}</code>{% endif %}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+<p class="hint">Este panel lee sólo evidencia retenida. No ejecuta Git, no llama al propietario y no reenvía al abrir o actualizar.</p>
+</section>

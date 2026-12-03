@@ -1,0 +1,26 @@
+# TEMPLATE ONLY. The authorized VM operator must set the existing agent user,
+# venv/config paths and permitted project/state write paths. Never install as-is.
+[Unit]
+Description=AIOrchestrator private VM-local bridge (no local scheduler)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=EXISTING_AGENT_USER
+WorkingDirectory=/opt/aiorchestrator
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/aiorchestrator-bridge/private.env
+ExecStart=/opt/aiorchestrator/.venv/bin/python -m orchestrator.remote_bridge serve --config /etc/aiorchestrator-bridge/bridge.json
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+NoNewPrivileges=yes
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/aiorchestrator-bridge /var/lib/aiorchestrator /srv/AUTHORIZED_PROJECT
+# No socket exposure, Tailscale changes, daemon bootstrap or Herdr restart here.
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+{
+  "machine_id": "vm-example",
+  "authority_id": "central-example",
+  "local_config": "/opt/aiorchestrator/config/local.toml",
+  "state_dir": "/var/lib/aiorchestrator-bridge",
+  "enabled": false,
+  "host": "127.0.0.1",
+  "port": 47614,
+  "secret_env": "AIO_REMOTE_BRIDGE_KEY",
+  "bindings": [
+    {
+      "project_id": "demo",
+      "agent_id": "worker",
+      "thread_id": "replace-with-verified-existing-thread",
+      "backend": "herdr",
+      "operations": ["status", "results"],
+      "dispatch_enabled": false,
+      "handoff_confirmed": false,
+      "herdr_name": "existing-agent",
+      "pane_id": "verified-pane",
+      "terminal_id": "verified-terminal",
+      "workspace_id": "verified-workspace"
+    }
+  ]
+}

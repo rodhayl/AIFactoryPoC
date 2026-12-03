@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% block title %}Buzones y conexiones · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Buzones y conexiones', 'Entrada de encargos, ejecutores y retornos conservados.', 'COORDINACIÓN') }}
+<p><a class="button" href="/bridges/git/new">Configurar canal Git</a></p>
+{% if bridge_project %}<p><a href="/settings/projects?project={{ bridge_project|urlencode }}">Ajustes del proyecto</a> · <a href="/bridges">Todos los buzones</a></p>{% endif %}
+{% if request.query_params.get('notice') == 'saved' %}<p role="status">Ajuste del puente guardado.</p>{% endif %}
+<p>Cada canal conserva un único responsable. Habilitar solicita su lectura; no crea ni reanuda un agente. Un aviso enviado no demuestra recepción, ejecución ni aceptación.</p>
+<p>Reloj del servicio: {{ 'en marcha' if bridge_clock_running else 'no está en marcha; las solicitudes quedan guardadas' }}. La frecuencia es solicitada: se comprueba en el próximo tick del servicio ({{ cfg.scheduler_tick_s }} s), no acredita una cadencia observada. La frecuencia de Git es independiente de la <a href="/inbox">lectura de respuestas</a>.</p>
+{% if not bridge_project and coordinator is defined and coordinator.mailbox_groups %}
+{% call components.panel('Buzones del coordinador') %}
+<p>Proyectos agrupados por el repositorio que usan. Cada canal conserva su destino, su entrada y sus resultados por separado.</p>
+{% for group in coordinator.mailbox_groups %}<div class="provenance-fact"><strong><code>{{ group.repository }}</code></strong><p>Proyectos: {{ group.projects|join(', ') }}.</p></div>{% endfor %}
+<p class="hint">Es la configuración registrada, no una prueba de migración completada o de recepción.</p>
+{% endcall %}
+{% endif %}
+{% for b in bridges %}
+{% call components.panel() %}
+<h2>{{ b.project_label or b.project_id }}</h2>
+{% if not bridge_project %}<p><a href="/settings/projects?project={{ b.project_id|urlencode }}">Ajustes de {{ b.project_label or b.project_id }}</a></p>{% endif %}
+{% if b.mailbox %}
+<p class="hint">Configuración del buzón de este canal. Compartir repositorio no mezcla identidades ni acredita recepción.</p>
+<details class="explainer" data-mailbox-contract><summary>Buzón y destino configurados</summary>
+<dl><dt>Repositorio</dt><dd><code>{{ b.mailbox.repository }}</code></dd>
+<dt>Entrada</dt><dd>Rama <code>{{ b.mailbox.input_branch }}</code> · archivo <code>{{ b.mailbox.input_path }}</code></dd>
+<dt>Resultados</dt><dd>Rama <code>{{ b.mailbox.results_branch }}</code> · carpeta <code>{{ b.mailbox.results_dir }}</code></dd>
+<dt>Destino</dt><dd>Equipo <code>{{ b.mailbox.machine_id }}</code> · agente <code>{{ b.mailbox.agent_id }}</code> · hilo <code>{{ b.mailbox.thread_id }}</code></dd></dl>
+</details>
+{% endif %}
+
+{% if b.remote_git %}<p><a href="/bridges/git/{{ b.project_id|urlencode }}/edit">Editar contrato Git</a></p><form method="post" action="/bridges/git/{{ b.project_id|urlencode }}/probe">{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ b.revision }}"><input type="hidden" name="request_key" value="{{ git_request_key(24) }}">{% call components.field() %}<input type="checkbox" name="confirm_write" value="yes"> Probar también escritura de un diagnóstico en la rama privada de recibos; no crea un encargo.{% endcall %}<button type="submit">Verificar acceso Git y vínculo registrado</button></form>
+{% if b.git_diagnostic %}<details open><summary>Última comprobación Git explícita</summary><p>Fecha: {{ b.git_diagnostic.observed_at|ts }}. Lectura: {{ b.git_diagnostic.read }}. Escritura: {{ b.git_diagnostic.write }}. Destino registrado: {{ b.git_diagnostic.destination or 'No verificado' }}.</p><p>{{ b.git_diagnostic.error or '' }}</p><p>Publicación comprobada: <code>{{ b.git_diagnostic.published_commit or 'No acreditada' }}</code>. No demuestra disponibilidad actual del agente ni una prueba de aplicación.</p></details>{% endif %}
+<p>Canal Git hacia la cola existente del coordinador. Pruebas de aplicación y alcances adicionales: <strong>{{ b.allowed_work_scopes|join(', ') or 'ninguno' }}</strong> (revisión {{ b.authorization_revision }}). Pausar o STOP impide nuevas admisiones y envíos aún en cola, no cancela trabajos ya enviados. El retorno Git de esos trabajos continúa; no acepta entregas automáticamente.</p>{% endif %}
+<p>Habilitado (configuración): <strong>{{ 'sí' if b.enabled else 'no' }}</strong>. Propietario interno observado: <strong>{{ 'lock retenido por este proceso' if b.owner_held else 'no retenido por este proceso' }}</strong>.</p>
+{% set labels = {'WAITING':'Sin nueva coordinación observada', 'START_REQUESTED':'Activación solicitada', 'DISABLED':'Pausado', 'PAUSE_REQUESTED':'Pausa solicitada', 'ERROR':'Error de consulta', 'WAIT_HANDOFF':'Pendiente de cesión segura', 'CONFIG_CHANGED':'Configuración cambiada; requiere conciliación', 'STOPPED':'Detenido por STOP', 'UNCERTAIN':'Efecto incierto; no reenviar', 'NOTIFIED_UNVERIFIED':'Aviso enviado; recepción no verificada', 'GIT_QUEUE_OBSERVED':'Encargos y retornos Git conciliados', 'GIT_SOURCE_UNCERTAIN':'Entrada Git no verificada; envíos de este canal bloqueados', 'GIT_RETURN_PENDING':'Entrada o retorno Git pendiente', 'GIT_ADMISSION_PAUSED':'Admisión Git pausada; retorno pasivo conservado'} %}
+<p>Estado registrado: <strong>{{ labels.get(b.status, b.status) }}</strong> (<code>{{ b.status }}</code>).</p>
+{% if b.status == 'WAIT_HANDOFF' %}<p>Otro propietario o una transición sin conciliar impide iniciar. Conserva el vigilante existente y espera una cesión segura. No se crea un duplicado ni se detiene al otro proceso.</p>{% endif %}
+{% if b.status == 'PAUSE_REQUESTED' %}<p>Pausa solicitada. Si una notificación está en curso, se conserva su resultado antes de soltar el lock; todavía no se afirma detenido.</p>{% endif %}
+{% if b.status == 'UNCERTAIN' %}<p>El efecto del aviso es incierto. No se reenvía automáticamente ni se borra el intento; hay que conciliarlo con su propietario.</p>{% endif %}
+{% if b.status == 'NOTIFIED_UNVERIFIED' %}<p>Volvió la llamada de notificación. Recepción por el agente y ejecución no verificadas.</p>{% endif %}
+{% if b.status == 'STOPPED' %}<p>STOP está presente y se conserva. Habilitar no lo elimina.</p>{% endif %}
+{% if b.remote_git %}<form method="post" action="/bridges/{{ b.project_id|urlencode }}/action">{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ b.revision }}"><input type="hidden" name="fingerprint" value="{{ b.fingerprint }}"><input type="hidden" name="action" value="check_now"><button type="submit">Solicitar consulta y conciliación</button></form><p>La solicitud se ejecuta en el reloj existente. Pausado sólo concilia retornos ya retenidos; no admite encargos nuevos.</p>{% endif %}
+<p>Intervalo Git configurado: {{ b.poll_seconds }} s. No acredita el intervalo de un proceso externo. Último intento: {{ b.last_attempt|ts }}. Último contacto Git correcto: {{ b.last_contact|ts }}. Próxima consulta prevista: {{ b.next_check|ts }}.</p>
+{% if b.last_error %}<p role="status">{{ b.last_error }}</p>{% endif %}
+<p>Cursor coordinador: <code>{{ b.cursor or 'Sin consulta acreditada' }}</code></p>
+{% if b.remote_git %}
+{% if b.last_event and b.last_event.summary_error %}<p role="status">{{ b.last_event.summary_error }}</p>
+{% elif b.last_event %}
+<p>Último encargo Git conservado: <code>{{ b.last_event.id }}</code>. Admisión: <code>{{ b.last_event.status }}</code>. Esta admisión no acredita la ejecución.</p>
+<p>Estado de ejecución en la cola: <code>{{ b.last_event.queue_status or 'No observado' }}</code>. Resultado técnico: <code>{{ b.last_event.technical_status or 'No observado' }}</code>. Aceptación: <code>{{ b.last_event.acceptance or 'No observada' }}</code>. Turno liberado: {{ 'sí' if b.last_event.turn_released is sameas true else 'no' if b.last_event.turn_released is sameas false else 'No observado' }}.</p>
+<p>Job: <code>{{ b.last_event.job_id or 'Sin encargo admitido' }}</code>. Publicación del recibo de este encargo: <code>{{ b.last_event.published_commit or 'Sin publicación acreditada' }}</code>.</p>
+{% else %}<p>No hay encargos Git nuevos retenidos.</p>{% endif %}
+<p><a href="/machines">Ver trabajos y retornos en la máquina vinculada</a>. El resumen no acepta entregas ni libera dependencias.</p>
+{% else %}
+{% if b.last_event %}<p>Último aviso conservado: <code>{{ b.last_event.id }}</code> · {{ b.last_event.status }} · {{ b.last_event.returned_at or b.last_event.observed_at }}. No es un recibo de ejecución.</p>{% endif %}
+<p><a href="/inbox?project={{ b.project_id|urlencode }}">Respuestas y recibos del proyecto</a></p>
+{% endif %}
+<form method="post" action="/bridges/{{ b.project_id|urlencode }}/action{% if bridge_project %}?from=settings{% endif %}">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ b.revision }}"><input type="hidden" name="fingerprint" value="{{ b.fingerprint }}">
+<input type="hidden" name="action" value="{{ 'disable' if b.enabled else 'enable' }}">
+<button type="submit"{% if b.status == 'CONFIG_CHANGED' %} disabled{% endif %}>{{ ('Pausar admisión Git' if b.enabled else 'Habilitar admisión Git') if b.remote_git else ('Pausar vigilancia' if b.enabled else 'Habilitar vigilancia') }}</button>
+</form>
+<form id="git-interval-{{ b.project_id }}" method="post" action="/bridges/{{ b.project_id|urlencode }}/action{% if bridge_project %}?from=settings{% endif %}">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ b.revision }}"><input type="hidden" name="fingerprint" value="{{ b.fingerprint }}"><input type="hidden" name="action" value="interval">
+{% call components.field('Intervalo Git (segundos)') %}<input name="poll_seconds" type="number" min="0" step="any" value="{{ b.poll_seconds }}" required>{% endcall %}<button type="submit"{% if b.status == 'CONFIG_CHANGED' %} disabled{% endif %}>Guardar intervalo</button>
+</form>
+{% endcall %}
+{% else %}
+{{ components.empty('No hay puentes configurados.', 'No hay una entrada de encargos configurada en esta vista. Usa un canal autorizado y su destino exacto; no copies identidades de otro proyecto.') }}
+{% endfor %}
+{% endblock %}

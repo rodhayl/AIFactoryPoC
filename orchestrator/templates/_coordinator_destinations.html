@@ -1,0 +1,27 @@
+{% import '_components.html' as components with context %}
+{% if coordinator is defined %}
+{% set listed_acp_machines = coordinator.acp_profiles|map(attribute='id')|list %}
+{% call components.panel('Ejecutores externos', id='external-destinations') %}
+<p>Elige un destino ya configurado. AIO conserva el encargo y el adaptador se comunica con el ejecutor; no se crea otro agente.</p>
+{% if show_all_coordinator_acp %}
+{% set acp_profiles = coordinator.acp_profiles %}
+{% include '_acp_profiles.html' %}
+{% endif %}
+<div class="grid">
+{% for destination in coordinator.destinations if not (show_all_coordinator_acp and destination.machine_id in listed_acp_machines) %}
+<section class="provenance-fact" data-external-destination="{{ destination.machine_id }}:{{ destination.project_id }}:{{ destination.agent_id }}">
+<span class="source-label">{{ destination.project_label or destination.project_id }}</span>
+<h3>{{ destination.agent_label or destination.agent_id }}</h3>
+<p>{{ destination.machine_label }} · {{ destination.transport_label }}<br>{{ destination.backend_label }}{% if destination.profile %} · {{ destination.profile }}{% endif %}</p>
+<p class="hint">Estado del registro: {{ destination.status }}. El despacho vuelve a comprobar permisos, identidad y disponibilidad.</p>
+<a class="button" href="{{ destination.href }}">Preparar encargo</a>
+<details class="explainer"><summary>Identidad del destino</summary><p>Proyecto <code>{{ destination.project_id }}</code> · agente <code>{{ destination.agent_id }}</code> · hilo <code>{{ destination.thread_id }}</code>.</p></details>
+</section>
+{% else %}<p>No hay destinos externos autorizados y verificados en el registro actual. No se buscan ni crean sustitutos.</p>{% endfor %}
+</div>
+{% endcall %}
+{% if not show_all_coordinator_acp %}
+{% set acp_profiles = coordinator.acp_profiles|rejectattr('href')|list %}
+{% include '_acp_profiles.html' %}
+{% endif %}
+{% endif %}

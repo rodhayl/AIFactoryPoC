@@ -1,0 +1,11 @@
+{
+  "schema": "aiorchestrator-release-preparation/1",
+  "machine_id": "vm-example",
+  "authority_id": "orq-EXISTING-AUTHORITY",
+  "private_repository": true,
+  "repository": "ssh://git@github.com/EXAMPLE/EXAMPLE-COORDINATOR.git",
+  "releases_root": "/home/example/aio-releases",
+  "state_dir": "/home/example/aio-release-state",
+  "python": "/usr/bin/python3.12",
+  "uv": "/home/example/.local/bin/uv"
+}

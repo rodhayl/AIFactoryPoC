@@ -1,0 +1,45 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}{% import '_workspace.html' as ui with context %}
+{% block title %}Resumen · AIOrchestrator{% endblock %}
+{% block content %}
+{% call components.page_heading('¿Qué necesita tu atención?', 'Preguntas, entregas por revisar y trabajo en curso.', 'RESUMEN') %}<a class="button" href="/jobs/new">＋ Nuevo encargo</a>{% endcall %}
+{{ ui.unreadable_schedule_notice() }}
+{{ ui.unreadable_execution_notice() }}
+{% if overview_warnings %}{% call components.notice(role='alert') %}<strong>El resumen está incompleto.</strong><p>Hay registros que no se pueden leer. No se deduce que no haya trabajo pendiente.</p><ul>{% for warning in overview_warnings %}<li>{{ warning.message }}{% if warning.machine_id %} · <a href="/machines/{{ warning.machine_id|urlencode }}/jobs">Ver trabajos de la máquina</a>{% endif %}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% if paused %}{% call components.notice() %}<strong>Nuevos envíos en pausa.</strong> Los trabajos activos continúan. <a href="/operation">Gestionar la cola</a>.{% endcall %}{% endif %}
+<details class="explainer overview-filters" id="summary-filters" data-remember-open {% if filters.project or filters.agent or filters.priority or filters.q %}open{% endif %}><summary>Filtrar el resumen{% if filters.project or filters.agent or filters.priority or filters.q %} · hay filtros activos{% endif %}</summary>{{ ui.filters_form(filters,cfg) }}</details>
+<div class="summary-metrics" aria-label="Estado del trabajo filtrado">
+<a class="summary-metric attention" href="{{ view_link('/attention') }}"><strong>{{ attention_counts.total }}</strong><span>Asuntos que requieren atención</span></a>
+<a class="summary-metric" href="{{ view_link(view='list', execution='running') }}"><strong>{{ metrics.running }}</strong><span>Ejecuciones en curso</span></a>
+<a class="summary-metric" href="{{ view_link(view='list', execution='queued') }}"><strong>{{ metrics.queued }}</strong><span>Ejecuciones en cola</span></a>
+<a class="summary-metric" href="{{ view_link('/attention', kind='review') }}"><strong>{{ attention_counts.review }}</strong><span>Entregas por revisar</span></a>
+</div>
+<div class="overview-layout"><div>
+{% call components.panel(id='attention') %}
+<div class="section-heading"><h2>Tu siguiente paso</h2><a href="{{ view_link('/attention') }}">Ver los {{ attention_counts.total }} asuntos</a></div>
+{% for kind, label in attention_labels.items() %}
+{% set rows = overview_attention|selectattr('kind', 'equalto', kind)|list %}
+{% if rows %}
+<h3>{{ label[0] }}</h3>
+{% with attention_rows=rows[:2] %}{% include '_attention_rows.html' %}{% endwith %}
+{% if rows|length > 2 %}<p><a href="{{ view_link('/attention', kind=kind) }}">Ver todos ({{ rows|length }})</a></p>{% endif %}
+{% endif %}
+{% endfor %}
+{% if not overview_attention %}{{ components.empty('Nada requiere tu intervención', 'No hay preguntas ni decisiones pendientes en estos filtros.', '✓', true) }}{% endif %}
+{% endcall %}
+{% include '_recent_deliveries.html' %}
+{% call components.panel() %}<div class="section-heading"><h2>Trabajo en curso y en espera</h2><a href="{{ view_link(view='board') }}">Ver todo →</a></div>
+{% set active_cards = cards|rejectattr('column','in',['done','history','finished'])|list %}
+<ul class="condensed-list">{% for t in active_cards[:6] %}<li><h3><a href="/tasks/{{ t.id }}">{{ t.title }}</a></h3><p class="hint">{{ t.project_label }} · {{ t.agent_label }}</p>
+<div class="row">{{ components.badge(dict(columns).get(t.column,t.column),state=t.job.status if t.job else '') }}{% if t.job %}<a href="/jobs/{{ t.job.id }}">Ver ejecución</a>{% endif %}</div>
+{% if t.job and (t.job.blocked_reason or t.job.status_detail) %}<p class="hint">{{ t.job.blocked_reason or t.job.status_detail }}</p>{% endif %}
+</li>{% else %}<li>Sin trabajo abierto para estos filtros.</li>{% endfor %}</ul>
+{% if active_cards|length > 6 %}<a href="{{ view_link(view='list') }}">Ver las {{ active_cards|length }} tareas abiertas →</a>{% endif %}
+{% endcall %}
+</div><div>
+{% call components.panel() %}{{ ui.calendar_view(true) }}<div class="card-footer"><a href="{{ view_link(view='agenda') }}">Abrir agenda →</a><span class="hint">Reloj {{ 'activo' if clock_running else 'detenido' }}</span></div>{% endcall %}
+{% call components.panel() %}<h2>Organiza el trabajo</h2><div class="stack"><a href="/projects">Ver proyectos →</a><a href="/agents">Ver agentes y disponibilidad observada →</a><a href="/schedules/new">Programar una tarea →</a><a href="/inbox">Leer mensajes del agente →</a></div>{% endcall %}
+{% call components.panel() %}<h2>Cola de envíos</h2><p>{{ 'En pausa' if paused else 'Nuevos despachos habilitados' }}</p><form method="post" action="/queue/{{ 'resume' if paused else 'pause' }}">{{ components.csrf_field() }}<button type="submit" class="secondary">{{ 'Reanudar despachos' if paused else 'Pausar nuevos despachos' }}</button></form><p class="hint">No detiene ejecuciones activas ni el reloj de programaciones.</p>{% endcall %}
+</div></div>
+<details class="explainer" id="overview-details" data-remember-open><summary>Qué muestran estos datos</summary><p>Lectura: {{ observed_at|ts }}. {{ cards|length }} de {{ total_tasks }} tareas. Los contadores de ejecución pueden incluir varias ejecuciones de una tarea. Una entrega terminada no implica aceptación.</p><p>Los estados proceden del registro conservado. Abrir este resumen no envía instrucciones ni consulta de nuevo a los ejecutores.</p><a href="/evidence">Consultar evidencias</a> · <a href="/operation">Sistema y conexiones</a></details>
+{% endblock %}

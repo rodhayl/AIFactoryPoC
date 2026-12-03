@@ -1,0 +1,36 @@
+{% import '_components.html' as components with context %}
+{% extends 'base.html' %}{% import '_workspace.html' as ui with context %}
+{% set titles={'projects':'Proyectos','agents':'Agentes y reservas','evidence':'Resultados y pruebas','operation':'Sistema','evolution':'Evolución del sistema'} %}
+{% block title %}{{ titles[page] }} · AIOrchestrator{% endblock %}
+{% block content %}{{ components.page_heading(titles[page], eyebrow='ESPACIO DE TRABAJO') }}
+{% if page in ('agents','evidence') %}{{ ui.filters_form(filters,cfg) }}{% endif %}
+{% if page == 'projects' %}
+<form method="get" action="/projects" class="filters" role="search">
+{% call components.field('Buscar proyecto') %}<input type="search" name="q" value="{{ filters.q }}" placeholder="Nombre o identificador">{% endcall %}
+{% if filters.project %}<input type="hidden" name="project" value="{{ filters.project }}">{% endif %}
+<button type="submit" class="secondary">Buscar</button><a href="/projects">Limpiar</a>
+</form>
+<div class="grid">{% for p in project_cards %}
+{% call components.panel(attrs={'data-project-id':p.id}) %}
+<span class="source-label">{{ 'Ejecutor coordinado por CONTROL' if p.mode == 'control' else ('Ejecutor externo' if p.mode == 'remote_machine' else 'Agente Herdr · compatibilidad') }}</span><h2><a href="/projects/{{ p.id|urlencode }}">{{ p.label }}</a></h2>
+{% set r=reservations.get('project:' ~ p.id) %}<p>{% if r %}Reserva registrada: <a href="/jobs/{{ r }}">ver encargo</a>{% else %}Sin reserva registrada{% endif %}</p>
+<div class="project-links"><a class="button secondary" href="{{ '/projects/' ~ p.id ~ '/control' if p.mode == 'control' else view_link(project=p.id,view='board') }}">{{ 'Ver coordinación' if p.mode == 'control' else 'Ver tareas' }}</a><a href="/inbox?project={{ p.id|urlencode }}">Mensajes</a><a href="/reviews?project={{ p.id|urlencode }}">Opiniones</a></div>
+<p><a href="/settings/projects?project={{ p.id|urlencode }}">Ajustes del proyecto</a></p>
+{% for machine in p.machines %}<p><a href="/machines/{{ machine.id|urlencode }}/jobs">Trabajos en {{ machine.label }}</a></p>{% endfor %}
+{% if p.path %}<details class="explainer"><summary>Ubicación del proyecto</summary><code>{{ p.path }}</code></details>{% endif %}
+{% endcall %}{% else %}<p>No hay proyectos para estos filtros.</p>{% endfor %}</div><p class="hint">Sin reserva no garantiza disponibilidad. Abre el encargo para comprobar progreso y resultado.</p>
+{% elif page == 'agents' %}{% call components.panel() %}{{ ui.agents_table() }}{% endcall %}
+{% elif page == 'evidence' %}{% call components.panel() %}<h2>Historial de resultados</h2><p class="hint">Recibos declarados por los agentes y estados técnicos, no aceptación de entrega ni certificación global del proyecto. Abre el detalle para contrastar criterios, recibos e historial.</p>{% call components.table('Resultados y evidencias') %}<thead><tr><th>Encargo</th><th>Proyecto</th><th>Resultado</th><th>Terminado</th><th>Evidencia</th></tr></thead><tbody>{% for j in jobs if j.status in ('succeeded','failed','cancelled') or j.result %}<tr><td><a href="/jobs/{{ j.id }}">{{ j.title }}</a><small>{{ j.id }} · tarea <a href="/tasks/{{ j.task_id }}">{{ j.task_id }}</a></small></td><td>{{ j.project_id }}</td><td>{{ STATUS_ES.get(j.status,j.status) }}{% if j.history_resolution %}<small><a href="/jobs/{{ j.id }}">{{ j.history_resolution.label }}</a></small>{% endif %}</td><td>{{ j.finished_at|ts }}</td><td>{{ 'Recibo: comprobación técnica superada' if j.result and j.result.ok else ('Recibo: comprobación técnica no superada' if j.result else 'Sin recibo vinculado') }}</td></tr>{% else %}<tr><td colspan="5">Sin resultados para estos filtros.</td></tr>{% endfor %}</tbody>{% endcall %}{% endcall %}
+{% elif page == 'operation' %}{% call components.panel() %}<h2>Cola de envíos</h2><p class="status-pill">{{ 'Pausado' if paused else 'Habilitado' }}</p><form method="post" action="/queue/{{ 'resume' if paused else 'pause' }}">{{ components.csrf_field() }}<button type="submit">{{ 'Reanudar despachos' if paused else 'Pausar nuevos despachos' }}</button></form><p class="hint">La pausa impide nuevos despachos. No detiene trabajos activos ni el reloj de programaciones.</p>{% endcall %}{% call components.panel() %}<h2>Reloj de programaciones</h2><p>{{ 'Activo' if clock_running else 'Detenido' }} · último pulso {{ last_tick|ts }}</p>{% if clock_error %}{% call components.notice() %}{{ clock_error }}{% endcall %}{% endif %}<p>El reloj sólo encola. El despachador envía una vez al ejecutor configurado, respetando pausas, dependencias y reservas.</p>{% endcall %}{% call components.panel() %}<h2>Límites y privacidad</h2><p>Acceso privado, identidad autorizada y protección CSRF. No hay terminal ni controles de credenciales en esta interfaz.</p><p>Cada ejecutor conserva sus permisos. Esta pantalla no concede acceso, aumenta cuota ni reinicia servicios.</p>{% endcall %}
+{% else %}
+{% call components.panel('Qué incluye esta versión') %}
+<p>Una cola y una agenda para preparar encargos, seguir su ejecución y revisar entregas. El coordinador conserva las identidades y los recibos; cada ejecutor mantiene sus permisos.</p>
+<p>Hay un adaptador nativo Codex y compatibilidad con los destinos anteriores. El código disponible no significa que un destino esté migrado o habilitado.</p>
+<div class="project-links"><a href="/jobs/new">Elegir un destino configurado</a><a href="/bridges">Ver buzones y canales</a><a href="/agents">Consultar ejecutores</a></div>
+{% endcall %}
+{% call components.panel('Cómo saber si ya está en uso') %}
+<p>Comprueba el destino configurado y un encargo recibido por ese mismo ejecutor. Publicación, recepción, resultado y aceptación se muestran por separado.</p>
+<p>Los canales anteriores pueden conservar trabajos e históricos pendientes. No se retiran por abrir esta página ni se sustituyen sus identidades.</p>
+{% endcall %}
+{% endif %}
+{% endblock %}

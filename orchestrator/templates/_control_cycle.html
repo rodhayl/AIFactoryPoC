@@ -1,0 +1,42 @@
+{% call components.panel('Ciclo del propietario CONTROL',id='control-cycle') %}
+<p>Propietario fijado: <code>{{ control_cycle.owner }}</code>. Estado: <strong>{{ control_cycle.status }}</strong>.
+Última consulta: {{ control_cycle.observed_at|ts }}. Abrir o recargar esta página no ejecuta el lector.</p>
+<p>El mismo puente conserva avisos, exclusión y propietario. Consultar ejecuta <code>check</code> y guarda su observación nativa. Aceptar registra responsabilidad del CONTROL, no aceptación de la entrega ni otro envío. Finalizar sólo declara terminado TODO ese CONTROL con su recibo auténtico; no sirve para cerrar un ACTION, ACK, bloqueo o retirada. Ninguna acción libera dependencias de otros trabajos.</p>
+{% if control_cycle.error %}<p role="status">{{ control_cycle.error }}</p>{% endif %}
+{% if control_cycle.can_reconcile_initial_pin %}
+<details open><summary>Conciliar el pin inicial, sin ejecutar ni habilitar</summary>
+<p>El registro no tiene observaciones ni operaciones. La configuración fija SHA256 <code>{{ control_cycle.reader_sha256 }}</code>. Sólo se permite cambiar el hash del mismo lector; dueño, fuente, ruta, intérprete y puente deben seguir idénticos. Se conservan diario y auditoría.</p>
+<p>Fingerprint retenido: <code>{{ control_cycle.retained_fingerprint }}</code>. Propuesto: <code>{{ control_cycle.fingerprint }}</code>.</p>
+<form method="post" action="/projects/{{ project.id }}/control/action">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ control_cycle.revision }}"><input type="hidden" name="fingerprint" value="{{ control_cycle.fingerprint }}">
+<label>SHA256 anterior ya registrado <input name="previous_reader_sha256" required pattern="[a-f0-9]{64}"></label>
+<label><input type="checkbox" name="confirm_initial_pin" value="yes" required> He verificado el lector auténtico compatible. Conciliar sólo el registro inicial, sin ejecutar, habilitar ni transferir el propietario.</label>
+<button name="action" value="reconcile_initial_pin">Conciliar pin inicial</button>
+</form></details>
+{% endif %}
+{% if not control_cycle.enabled %}<p>Adaptador desactivado. Su instalación no activa el ciclo ni transfiere el propietario.</p>
+{% elif control_cycle.status not in ('CONFIG_CHANGED','UNKNOWN') %}
+{% macro hidden() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ control_cycle.revision }}"><input type="hidden" name="fingerprint" value="{{ control_cycle.fingerprint }}">{% endmacro %}
+<form method="post" action="/projects/{{ project.id }}/control/action">{{ hidden() }}<button name="action" value="check">Consultar y conciliar, sin reenviar</button></form>
+{% set obs=control_cycle.observation %}
+{% if obs %}
+<p>Snapshot: <code>{{ obs.control_sha256 }}</code> · commit <code>{{ obs.control_commit }}</code>.</p>
+<h3>Todos los pendientes del lector, también si hay CONTROL nuevo</h3>
+<ul>{% for pending in obs.pending %}<li><code>{{ pending.control_sha256 }}</code> · aceptación <code>{{ pending.acceptance_id }}</code> · propietario <code>{{ pending.executor_id }}</code></li>{% else %}<li>Ninguno en esta observación verificada. No acredita ausencia de efectos externos.</li>{% endfor %}</ul>
+{% if control_cycle.status == 'NEW' and not obs.completed %}
+<form method="post" action="/projects/{{ project.id }}/control/action">{{ hidden() }}<input type="hidden" name="control_sha256" value="{{ obs.control_sha256 }}"><input type="hidden" name="control_commit" value="{{ obs.control_commit }}">
+<p>Leer el snapshot exacto y conciliar TODOS los pendientes antes de aceptar como el propietario fijado. El servidor vuelve a comprobar fuente, dueño e identidad.</p><button name="action" value="accept">Aceptar este CONTROL como {{ control_cycle.owner }}</button></form>
+{% endif %}
+{% if control_cycle.status in ('NEW','ACCEPTED_PENDING','NO_CHANGE') %}
+{% for pending in obs.pending if pending.executor_id == control_cycle.owner %}
+<details><summary>Finalizar CONTROL {{ pending.control_sha256 }}</summary>
+<form method="post" action="/projects/{{ project.id }}/control/action">{{ hidden() }}<input type="hidden" name="control_sha256" value="{{ pending.control_sha256 }}"><input type="hidden" name="acceptance_id" value="{{ pending.acceptance_id }}">
+<label>SHA256 del recibo auténtico existente <input name="receipt_sha256" required pattern="[a-f0-9]{64}"></label>
+<label>Ruta absoluta local del recibo (o usar commit y ruta publicados) <input name="receipt_file"></label>
+<label>Commit completo publicado en el retorno autorizado <input name="receipt_commit"></label>
+<label>Ruta del recibo dentro de ese commit <input name="receipt_path"></label>
+<label><input type="checkbox" name="whole_assignment_completed" value="yes" required> Declaro completado TODO este CONTROL aceptado, no sólo un ACTION o hito. He conciliado sus efectos y el recibo.</label>
+<button name="action" value="finish">Registrar finalización íntegra del CONTROL</button></form></details>
+{% endfor %}{% endif %}{% endif %}{% endif %}
+{% if control_cycle.operations %}<h3>Intenciones de aceptación y cierre</h3><ul>{% for op in control_cycle.operations %}<li>{{ op.kind }} · {{ op.state }} · <code>{{ op.control_sha256 }}</code>. Una intención incierta se concilia con el mismo lector, nunca con otro envío.</li>{% endfor %}</ul>{% endif %}
+{% endcall %}

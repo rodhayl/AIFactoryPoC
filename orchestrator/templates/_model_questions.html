@@ -1,0 +1,23 @@
+<section class="questions-editor" aria-labelledby="model-questions">
+<h2 id="model-questions">Preguntas por etapa</h2>
+<p>Puedes escribir una pregunta y varias instrucciones en el mismo campo. AIO añade el formato de respuesta, las fuentes autorizadas y las comprobaciones de cada operación.</p>
+{% for heading,roles,guide in [
+('Plan y segunda lectura', ['plan','coverage','challenge'], 'El planificador prepara el borrador. Cuando planifica OpenRouter, Gemma revisa primero la cobertura y después contrasta las pruebas.'),
+('Seguimiento del objetivo', ['idle','evidence','recovery'], 'Gemma interviene cuando hay una dependencia en curso, una entrega que valorar o una continuación admisible. Cada objetivo nuevo conserva sus preguntas.'),
+('Tickets y consultas pasivas', ['ticket','route','diagnosis','opinion'], 'Se usan en la siguiente preparación o consulta elegible. Elegir una fuente explícita evita la llamada de selección. La segunda opinión con Gemma u OpenRouter requiere confirmación en la ficha del ticket.')] %}
+<h3>{{heading}}</h3><p>{{guide}}</p>
+{% for key in roles %}{% set text=question_policy.effective[key] %}{% set own=key in question_policy.own %}
+<details class="question-entry" id="question-{{key}}" {{'open' if saved==key}}>
+<summary><strong>{{stages[key][0]}}</strong><span>{{'Planificador' if key=='plan' else 'Perfil de revisión' if key=='opinion' else 'Supervisor local' if key in ('evidence','recovery') else 'Gemma local'}} · {{'Personalizada' if own else 'Heredada' if project else 'Predeterminada'}}</span><small class="question-excerpt">{{text|truncate(126, false, "…")}}</small></summary>
+{% if saved==key %}<p role="status">Ajuste guardado.</p>{% endif %}
+<form method="post" class="stack">{{c.csrf_field()}}
+<input type="hidden" name="question_version" value="{{question_policy.etag}}"><input type="hidden" name="question_role" value="{{key}}">
+<label for="text-{{key}}">Pregunta para {{stages[key][0]|lower}}</label><textarea id="text-{{key}}" name="question" rows="3" maxlength="1200" required>{{text}}</textarea>
+<small>Hasta 1.200 bytes · Huella guardada <code>{{fingerprint(text)[:12]}}</code></small>
+<div><button>Guardar pregunta</button>{% if own %} <button class="secondary" name="reset_question" value="1" formnovalidate>{{'Usar la general' if project else 'Restaurar predeterminada'}}</button>{% endif %}</div></form>
+{% if project %}{% set use=uses.get(key) %}
+{% if use %}<p>Última respuesta de esta etapa · {{use.utc}} · Destino solicitado {{use.model}}{% if use.reported %} · Modelo comunicado {{use.reported}}{% endif %} · Pregunta <code>{{use.question_sha[:12]}}</code>{% if use.goal %} · <a href="/goals/{{use.goal}}">Ver objetivo</a>{% endif %}{% if use.revision %} · Revisión {{use.revision}}{% endif %}{% if use.job %} · <a href="/jobs/{{use.job}}">Ver ejecución</a>{% endif %}{% if use.observation %} · Consulta {{use.observation}}{% endif %}</p>{% if use.system_text %}<details><summary>Leer el mensaje de sistema utilizado</summary><pre class="prompt-text">{{use.system_text}}</pre></details>{% endif %}
+{% else %}<p>Sin respuesta registrada para esta etapa en {{project}}.</p>{% endif %}{% endif %}
+</details>
+{% endfor %}{% endfor %}
+</section>

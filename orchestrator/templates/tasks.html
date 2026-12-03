@@ -1,0 +1,49 @@
+{% import '_components.html' as components with context %}
+{% extends 'base.html' %}{% import '_workspace.html' as ui with context %}
+{% block title %}Tareas y entregas · AIOrchestrator{% endblock %}
+{% block content %}
+{% call components.page_heading('Tareas y entregas', 'Organiza encargos y consulta su siguiente paso.', 'TRABAJO') %}<div class="row"><a class="button secondary" href="/schedules/new">Programar</a><a href="/goals">Objetivos</a><a class="button secondary" href="/goals/new">Nuevo objetivo supervisado</a><a class="button" href="/jobs/new">＋ Nuevo encargo</a></div>{% endcall %}
+{{ ui.unreadable_schedule_notice() }}
+{{ ui.unreadable_execution_notice() }}
+<nav class="view-tabs" aria-label="Vista de tareas">{% for k,label in [('list','Lista'),('board','Tablero'),('agenda','Agenda')] %}<a href="{{ view_link(view=k) }}"{% if view == k %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% if request.query_params.get('notice') == 'priority_saved' %}{% call components.notice() %}Prioridad guardada. Los filtros siguen activos y pueden ocultar la tarea si cambió de prioridad.{% endcall %}{% endif %}
+{{ ui.filters_form(filters,cfg,view,calendar) }}
+<p class="hint">{{ cards|length }} de {{ total_tasks }} tareas · <a href="{{ view_link(view=view) }}">Actualizar</a></p>
+{% if view == 'board' %}<div class="kanban" aria-label="Tablero de tareas" tabindex="0">{% for key,label in columns %}<section class="kanban-column col-{{ key }}" data-column="{{ key }}" aria-label="{{ label }}"><h2>{{ label }} <span class="count">{{ counts[key] }}</span></h2>{% for t in cards if t.column == key %}{{ ui.task_card(t) }}{% else %}<p class="column-empty">Sin tareas</p>{% endfor %}</section>{% endfor %}</div>
+
+<details class="card"><summary>Cómo se interpreta el tablero</summary><p>Pendiente: sin ejecución preparada, cancelación o dependencia. Programada: horario activo sin trabajo abierto. En cola: ejecución pendiente de despacho; puede esperar por pausa, reservas o permisos. Consulta su explicación, no es una hora de envío garantizada. En curso: ejecución activa. Bloqueada: error, permiso o envío incierto. Requiere comprobación: falta un recibo vinculado que supere la comprobación técnica; no es una evaluación Jev. Éxito técnico: tarea puntual con éxito y recibo técnicamente válido, no aceptación de la entrega por el revisor; una recurrencia conserva su horario y última ejecución por separado. Fallo resuelto después: conserva el fallo técnico original y muestra una resolución posterior documentada con evidencia vinculada; no declara éxito de esa ejecución ni aceptación. Una corrección parcial sigue pendiente. Horario finalizado: todas las programaciones de esa recurrencia agotaron sus instantes y no hay ejecución abierta; no implica éxito ni aceptación.</p></details>
+{% elif view == 'list' %}
+{% if filters.execution %}
+{% call components.panel('Ejecuciones en cola' if filters.execution == 'queued' else 'Ejecuciones en curso') %}
+<p>{{ pager.total }} ejecuciones · <a href="{{ view_link(view='list', execution='') }}">Volver a tareas</a></p>
+{% if filters.execution == 'running' %}<p class="hint">Incluye preparación, envío y espera del agente. La ficha indica la última observación disponible.</p>{% endif %}
+{% call components.table('Ejecuciones con el estado seleccionado') %}
+<thead><tr><th>Ejecución</th><th>Proyecto y agente</th><th>Estado registrado</th><th>Actualización</th><th>Siguiente paso</th></tr></thead>
+<tbody>{% for j in work_rows %}<tr data-execution-id="{{ j.id }}">
+<th scope="row"><a href="/jobs/{{ j.id }}">{{ j.title }}</a></th>
+<td><a href="/projects/{{ j.project_id|urlencode }}">{{ j.project_id }}</a> · {{ j.agent_id }}</td><td>{{ STATUS_ES.get(j.status,j.status) }}</td>
+<td>{{ j.updated_at|ts }}</td><td>{% if j.attention %}<a href="{{ j.attention.href }}">{{ j.attention.action_label or 'Ver siguiente paso' }}</a>{% else %}<a href="/jobs/{{ j.id }}#wait-explanation">Consultar estado y espera</a>{% endif %}</td>
+</tr>{% else %}<tr><td colspan="5">Sin ejecuciones para este estado y filtros.</td></tr>{% endfor %}</tbody>
+{% endcall %}{% include '_work_pager.html' %}{% endcall %}
+{% else %}
+{% call components.panel('Lista de tareas') %}
+{% call components.table('Lista de tareas') %}
+<thead><tr><th scope="col">Tarea</th><th scope="col">Proyecto y agente</th><th scope="col">Estado y actualización</th><th scope="col">Próxima programación</th><th scope="col">Última ejecución</th><th scope="col">Siguiente paso</th></tr></thead>
+<tbody>{% for t in work_rows %}{% set step = task_step(t) %}
+<tr data-task-id="{{ t.id }}">
+<th scope="row"><a href="/tasks/{{ t.id }}">{{ t.title }}</a><small>{{ t.id }} · prioridad {{ t.priority }}</small>{% if t.supervision %}<small><a href="/goals/{{t.supervision.goal|urlencode}}#goal-item-{{t.supervision.name|urlencode}}">Supervisión · {{t.supervision.supervisor}}</a></small>{% endif %}</th>
+<td><a href="/projects/{{ t.project_id|urlencode }}">{{ t.project_label }}</a><small>{{ t.agent_label }}</small></td>
+<td><span class="status-pill col-{{ t.column }}">{{ dict(columns)[t.column] }}</span>
+<small>{{ 'Ejecución actualizada' if t.job else 'Tarea actualizada' }} · {{ (t.job.updated_at if t.job else t.updated_at)|ts }}</small>
+{% if t.job and t.job.history_resolution and t.job.history_resolution.state != "unlinked" %}<small>{{ t.job.history_resolution.label }}</small>{% endif %}
+{% if t.job and t.job.acceptance and t.job.acceptance.required %}<small><a href="/jobs/{{ t.job.id }}#local-acceptance">{{ t.job.acceptance.label }}</a></small>{% endif %}</td>
+<td>{% for s in t.schedules %}<a href="/schedules/{{ s.id }}">{{ SCHED_STATE_ES[s.state] }}</a>
+{% if not s.spec %}<small>Horario no interpretable</small>{% elif s.next_fire_utc and s.state == 'active' %}<small>{{ local_label(s.next_fire_utc,s.spec.tz) }} · {{ s.spec.tz }}</small>{% endif %}
+{% else %}Sin programación{% endfor %}</td>
+<td>{% if t.last_job %}<a href="/jobs/{{ t.last_job.id }}">{{ STATUS_ES.get(t.last_job.status,t.last_job.status) }}</a>{% else %}Sin ejecuciones{% endif %}</td>
+<td><a href="{{ step[1] }}">{{ step[0] }}</a>{{ ui.priority_form(t,'list') }}</td>
+</tr>{% else %}<tr><td colspan="6">No hay tareas para estos filtros.</td></tr>{% endfor %}</tbody>
+{% endcall %}{% include '_work_pager.html' %}{% endcall %}
+{% endif %}
+{% else %}{% call components.panel() %}{{ ui.calendar_view() }}{% endcall %}{% endif %}
+{% endblock %}

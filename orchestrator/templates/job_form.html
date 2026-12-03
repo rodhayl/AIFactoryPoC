@@ -1,0 +1,46 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block title %}Nuevo encargo · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Nuevo encargo', 'Define qué debe entregar el agente y cómo comprobarlo.', 'TRABAJO') }}
+<p><a href="/tasks">← Tareas y entregas</a></p>
+{% if errors %}{% call components.notice(role='alert') %}<h2>Corrige estos campos</h2><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul><p>Se conserva lo escrito. Corrige el formulario y revisa el encargo antes de enviarlo.</p>{% endcall %}{% endif %}
+<p><a class="button secondary" href="/goals/new?single=1">Encargar una tarea con Gemma</a> <a href="/goals/new">Preparar un plan con varias tareas</a></p>
+{% set show_all_coordinator_acp = true %}
+{% include '_coordinator_destinations.html' %}
+{% set legacy_projects = cfg.projects.values()|selectattr('mode','equalto','herdr')|list %}
+{% if legacy_projects or f.project or errors %}
+<details class="workflow-details" id="legacy-job-form" {% if errors or f.title or coordinator is not defined or not coordinator.destinations %}open{% endif %}><summary>Encargo Herdr (compatibilidad)</summary>
+<p class="hint">Este formulario usa un destino Herdr configurado. Los ejecutores externos se eligen arriba; no se convierten en sesiones Herdr.</p>
+{% call components.panel() %}
+  
+  <form method="post" action="/jobs/preview" class="stack">
+    {{ components.csrf_field() }}
+    <input type="hidden" name="request_key" value="{{ request_key }}">
+    <fieldset class="form-section stack"><legend>1. Quién lo hará</legend>
+    {% call components.field("Proyecto") %}<select name="project" required>
+        {% if f.project and (f.project not in cfg.projects or cfg.projects[f.project].mode != 'herdr') %}<option value="{{ f.project }}" selected>Proyecto no disponible: {{ f.project }}</option>{% endif %}
+        {% for p in cfg.projects.values() if p.mode == "herdr" %}<option value="{{ p.id }}"{% if f.project == p.id %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+    {% endcall %}
+    {% call components.field("Agente") %}<select name="agent" required>
+        {% if f.agent and f.agent not in cfg.agents %}<option value="{{ f.agent }}" selected>Agente no disponible: {{ f.agent }}</option>{% endif %}
+        {% for a in cfg.agents.values() %}<option value="{{ a.id }}"{% if f.agent == a.id %} selected{% endif %}>{{ a.label }} ({{ a.projects|join(", ") }})</option>{% endfor %}
+      </select>
+    {% endcall %}
+    </fieldset><fieldset class="form-section stack"><legend>2. Qué necesitas</legend>
+    {% call components.field("Título") %}<input type="text" name="title" maxlength="120" required value="{{ f.title or '' }}">{% endcall %}
+    {% call components.field("Instrucciones") %}<textarea name="instructions" rows="6" maxlength="8000" required>{{ f.instructions or '' }}</textarea>{% endcall %}
+    {% call components.field("Criterios de aceptación (uno por línea)") %}<textarea name="criteria" rows="3" required aria-describedby="criteria-help">{{ f.criteria or '' }}</textarea>{% endcall %}
+    <p class="hint" id="criteria-help">Una comprobación verificable por línea. Entre 1 y 10 criterios, de hasta 300 caracteres cada uno.</p>
+    </fieldset><fieldset class="form-section stack"><legend>3. Cuándo considerar la entrega aceptada</legend>
+    {% call components.field("") %}<span><input type="checkbox" name="acceptance_required" value="1"{% if f.acceptance_required == '1' %} checked{% endif %}> Exigir aceptación humana para liberar tareas dependientes</span>{% endcall %}
+    <p class="hint">Opcional, sólo para esta versión y sus nuevas ejecuciones locales. Una persona deberá comprobar todos los criterios y aceptar la evidencia vigente. Jev no acepta ni cambia la cola. Sin marcar conserva la regla técnica anterior.</p>
+    </fieldset>
+    <button type="submit">Revisar antes de enviar</button>
+    <p class="hint">Todavía no se encola ni se envía. En el siguiente paso podrás confirmar o volver a editar.</p>
+  </form>
+{% endcall %}
+</details>
+{% endif %}
+{% endblock %}

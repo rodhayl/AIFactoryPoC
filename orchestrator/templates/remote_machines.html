@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% block title %}Máquinas · AIOrchestrator{% endblock %}
+{% block content %}
+{% call components.page_heading('Máquinas y agentes', 'Destinos locales, puentes remotos y canales CONTROL configurados.', 'INFRAESTRUCTURA PRIVADA') %}<a class="button" href="#new-machine">Añadir máquina</a>{% endcall %}
+<p>El alta guarda un destino, no instala software, abre puertos ni autoriza trabajos. Las conexiones sólo se comprueban cuando lo solicitas. No introduzcas contraseñas ni claves.</p>
+{% if errors %}{% call components.notice('alert') %}<h2>No se guardó el alta</h2><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul><p>Se conservan los campos para corregirlos. No se ha instalado nada.</p>{% endcall %}{% endif %}
+{% include '_acp_profiles.html' %}
+{% call components.panel('Inventario registrado') %}
+<p>El estado del registro y la autorización se muestran junto a la última observación del agente. <a href="/settings/machines">Ajustes de máquinas y conexiones</a>.</p>
+{% if machines or control_destinations %}
+{% call components.table('Máquinas y agentes configurados') %}
+<thead><tr><th>Máquina / destino</th><th>Conexión</th><th>Estado del registro</th><th>Estado observado del agente</th><th>Última comprobación de capacidades</th><th>Alcance autorizado</th></tr></thead>
+<tbody>
+{% for m in machines %}
+<tr data-machine-id="{{ m.id }}">
+<td><a href="/machines/{{ m.id|urlencode }}">{{ m.label }}</a><br><code>{{ m.id }}</code></td>
+<td>{% if m.transport|default('https') == 'local' %}Proceso AIO local{% else %}{{ m.address }}:{{ m.port }}{% endif %}</td>
+<td>{{ components.badge(remote_status.get(m.status, ('Estado no reconocido', ''))[0]) }}<br><small>Autorización de trabajos, no actividad</small>{% if m.last_error %}<p class="danger-note">{{ m.last_error }}</p>{% endif %}</td>
+<td>
+{% for project in m.observed_agents %}
+{% for agent in project.agents %}<div><strong>{{ agent.project_id }} / {{ agent.agent_id }}</strong>{% if agent.profile %} · {{ agent.profile }}{% endif %}<br>{{ components.badge(agent.phase_label) }}<br><small>{{ agent.identity_label }}</small>{% if agent.diagnostic_label %}<br><small>{{ agent.diagnostic_label }}</small>{% endif %}</div>{% else %}<p>Sin agente observado · {{ project.project_id }}</p>{% endfor %}
+{% if project.checked_at is not none %}<small>{{ project.checked_at|ts }} · {{ project.age_label }}. Observación retenida.</small>{% else %}<small>Sin consulta de agentes</small>{% endif %}
+{% endfor %}
+{% if m.session_ui %}<p class="hint">Interfaz Herdr: {{ m.session_ui.message }}{% if m.session_ui.at %} · {{ m.session_ui.at|ts }}{% endif %}</p>{% endif %}
+<a href="/machines/{{ m.id|urlencode }}#remote-availability">Consultar agentes</a>
+</td>
+<td>{{ m.observed_at|ts }}<br><small>Capacidades; no acredita actividad actual</small></td>
+<td>{{ m.projects|length }} proyecto(s)<br><a href="/machines/{{ m.id|urlencode }}">Configurar y ver evidencia →</a></td>
+</tr>
+{% endfor %}
+{% for c in control_destinations %}
+<tr data-control-project="{{ c.project_id }}">
+<td><a href="{{ c.href }}">{{ c.label }}</a><br><code>{{ c.project_id }}</code></td>
+<td>CONTROL · Git existente</td>
+<td>{{ components.badge('Canal habilitado' if c.enabled else ('Canal pausado' if c.channel_observed else 'Sin observación del canal')) }}<br><small>No es un alta de máquina remota</small></td>
+<td>{% if c.agent_id %}<strong>{{ c.project_id }} / {{ c.agent_id }}</strong><br>{% endif %}{% if c.native_activity %}{{ components.badge(c.native_activity.phase_label) }}<br><small>{{ c.native_activity.checked_at|ts }} · Lector nativo, observación retenida. No acredita una ventana Herdr abierta.</small>{% else %}{{ components.badge('Estado del agente no verificado') }}<br><small>El contacto del canal no acredita que Codex esté abierto, libre ni trabajando.</small>{% endif %}</td>
+<td>{% if c.last_contact is not none %}{{ c.last_contact|ts }}{% else %}Sin contacto retenido{% endif %}<br><small>Último contacto CONTROL</small></td>
+<td><a href="{{ c.href }}">Ver CONTROL y su evidencia →</a></td>
+</tr>
+{% endfor %}
+</tbody>
+{% endcall %}
+{% else %}{{ components.empty('Todavía no hay máquinas.', 'Añade el nombre o la IP Tailscale de una máquina existente. La primera verificación es explícita.') }}{% endif %}
+{% endcall %}
+{% call components.panel('1. Añadir máquina', id='new-machine') %}
+<form method="post" action="/machines" class="stack" autocomplete="off" data-remote-register>
+{{ components.csrf_field() }}<input type="hidden" name="request_key" value="{{ draft.request_key }}">
+<div class="row">
+{% call components.field('Identificador estable') %}<input name="id" value="{{ draft.id or '' }}" pattern="[a-z][a-z0-9_-]{0,47}" maxlength="48" placeholder="linux-gpu" required><span class="hint">Minúsculas, números, guion o guion bajo. No cambia después del alta.</span>{% endcall %}
+{% call components.field('Nombre visible') %}<input name="label" value="{{ draft.label or '' }}" maxlength="100" placeholder="Linux de trabajo" required>{% endcall %}
+</div><div class="row">
+{% call components.field('Nombre o IP Tailscale') %}<input name="address" value="{{ draft.address or '' }}" maxlength="253" placeholder="maquina.tu-tailnet.ts.net o 100.64.0.10" required spellcheck="false"><span class="hint">Sólo un destino de la tailnet; no una URL, puerto ni comando SSH.</span>{% endcall %}
+{% call components.field('Puerto HTTPS del puente') %}<input name="port" type="number" min="1" max="65535" value="{{ draft.port }}" required><span class="hint">Registrar el puerto no lo abre ni instala el servicio.</span>{% endcall %}
+</div>
+<fieldset><legend>Alcance de la máquina</legend><p>Elige un proyecto conocido por AIO o introduce el ID remoto. Los proyectos y agentes que figuren aquí son opciones de configuración. Una comprobación del puente aportará la observación de esta máquina.</p>{% set scope_draft = draft %}{% include '_remote_scope.html' %}</fieldset>
+<div class="row"><button type="submit">Guardar alta sin conectar</button><a href="/machines">Cancelar y descartar</a></div>
+</form>
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% block title %}{{ machine.label }} · Máquinas · AIOrchestrator{% endblock %}
+{% macro operation(action, label) -%}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/action">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ machine.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}"><input type="hidden" name="action" value="{{ action }}"><button type="submit">{{ label }}</button>
+</form>
+{%- endmacro %}
+{% block content %}
+{% call components.page_heading(machine.label, ('Proceso local AIO' if machine.transport|default('https') == 'local' else machine.address ~ ':' ~ machine.port), 'DESTINO') %}<div class="row"><a class="button" href="/machines/{{ machine.id|urlencode }}/jobs">Trabajos y retornos</a><a href="/machines">← Todas las máquinas</a></div>{% endcall %}
+{% if errors %}{% call components.notice('alert') %}<h2>No se completó la solicitud</h2><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul><p>No repitas una operación de resultado incierto. Revisa el estado y la evidencia antes de continuar.</p><a href="/machines/{{ machine.id|urlencode }}">Recargar la ficha y descartar los cambios sin guardar</a>{% endcall %}{% endif %}
+{% call components.panel('Estado y siguiente paso') %}
+{{ components.state_next(remote_status.get(machine.status, ('Estado no reconocido', 'Verifica antes de continuar.'))[0], remote_status.get(machine.status, ('Estado no reconocido', 'Verifica antes de continuar.'))[1]) }}
+<p>Identidad: <code>{{ machine.id }}</code>. Revisión: {{ machine.revision }}. Última consulta: {{ machine.observed_at|ts }}.</p>
+<p class="hint">Estado registrado, no una comprobación en vivo. Máquina habilitada, llamada enviada, trabajo ejecutado y entrega aceptada son hechos diferentes.</p>
+{% if machine.last_error %}<p class="danger-note" role="status"><strong>Último diagnóstico:</strong> {{ machine.last_error }}</p>{% endif %}
+{% endcall %}
+{% if session_recovery and session_recovery.supported %}
+{% call components.panel('Sesión Codex en Herdr', id='session-recovery') %}
+<p role="status">{{ session_recovery.message }}</p>
+{% if session_recovery.at %}<p class="hint">Última comprobación: {{ session_recovery.at|ts }}. Estado registrado.</p>{% endif %}
+<form method="post" action="/machines/{{ machine.id|urlencode }}/session/recover" class="stack" id="session-recover-form">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ machine.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}">
+<label><input type="checkbox" name="auto_open" value="yes" {% if session_recovery.auto_open %}checked{% endif %}> Abrir esta sesión al llegar un encargo</label>
+<p class="hint">Reanuda el mismo hilo en Herdr. Si cerraste el panel, recupera una ventana para ese hilo. No envía mensajes ni cambia permisos. El canal nativo existente debe estar disponible.</p>
+</form>
+<div class="row">
+<button type="submit" form="session-recover-form">Recuperar sesión</button>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/session/close">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ machine.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}">
+<button type="submit" {% if not session_recovery.can_close %}disabled{% endif %}>Cerrar sesión en Herdr</button>
+</form>
+</div>
+<p class="hint">Cerrar termina el Codex de ese panel y desactiva su apertura automática. Guarda cualquier borrador antes de cerrarlo. Se conserva el hilo; el servidor nativo compartido sigue funcionando.</p>
+{% endcall %}
+{% endif %}
+{% if machine.transport|default('https') == 'local' %}
+{% call components.panel('Mantenimiento central') %}
+<p>Este destino pertenece al mismo proceso AIOrchestrator. Usa <a href="/operation/maintenance">Operación → Copia central y recuperación</a> para el mantenimiento central existente, con sus planes y confirmaciones. No requiere enrolamiento, preparación SSH ni mantenimiento de un puente remoto.</p>
+<p>Pausar sus trabajos conserva el servicio y los agentes. La consulta de capacidades y la observación fechada no ejecutan mantenimiento ni acreditan disponibilidad actual.</p>
+{% endcall %}
+{% else %}
+{% call components.panel('2. Enlazar usando el acceso existente') %}
+{% if machine.transport|default('https') != 'local' %}<p>Si hay un perfil SSH autorizado, usa «Instalación y mantenimiento desde aquí» abajo. Si no, conserva la vía guiada en la máquina. Mostrar estos comandos no los ejecuta. No se crean credenciales ni permisos.</p>{% endif %}
+{% if machine.enrollment %}
+{% if machine.enrollment.key_environment %}<p class="hint">En el servicio central, la variable de clave compartida es <code>{{ machine.enrollment.key_environment }}</code>. Debe contener los mismos bytes que la clave existente de la VM. Aquí no se muestra, crea ni cambia ninguna clave.</p>{% endif %}
+{% if machine.enrollment.manual_command %}<details open><summary>Un comando en la máquina de destino</summary><p>Ejecuta este único comando desde el checkout privado y venv ya preparados. Guía la selección de destinos y clave existente, muestra el plan y pide confirmar su commit antes de instalar y verificar únicamente el servicio propio. Si cancelas, la configuración queda conservada sin activar.</p><pre class="out" data-enrollment-command>{{ machine.enrollment.manual_command }}</pre></details>{% endif %}
+{% if machine.enrollment.add_command %}<details><summary>Añadir proyectos o agentes al puente existente</summary><p>Selecciona uno o varios números separados por comas. Conserva los destinos y permisos anteriores. El plan muestra todos los vínculos; sólo tras confirmar guarda y recarga el puente. Después vuelve a verificar las capacidades y el alcance autorizado aquí.</p><pre class="out" data-add-bindings-command>{{ machine.enrollment.add_command }}</pre></details>{% endif %}
+{% if machine.enrollment.ssh_command %}<details><summary>Usar SSH ya disponible</summary><p>Sólo si ya tienes acceso SSH autorizado a esta máquina. Revisa el destino. No añade claves, cambia la seguridad ni resuelve permisos nuevos.</p><pre class="out" data-ssh-command>{{ machine.enrollment.ssh_command }}</pre></details>{% endif %}
+{% if machine.enrollment.notes is string %}<p class="hint">{{ machine.enrollment.notes }}</p>{% else %}<ul>{% for note in machine.enrollment.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+{% else %}<p>No hay un comando de enrolamiento disponible. No se ha realizado una instalación.</p>{% endif %}
+<p>Conservar el servicio local y su configuración es responsabilidad de la máquina remota. El alta central no demuestra conexión ni disponibilidad.</p>
+{% endcall %}
+{% endif %}
+{% call components.panel('3. Verificar capacidades') %}
+<p>{% if machine.transport|default('https') == 'local' %}Consulta explícita al puente del mismo proceso AIO, sin red ni clave nueva.{% else %}Consulta privada explícita del puente HTTPS.{% endif %} No ejecuta tareas ni cambia permisos. No se ignoran certificados TLS ni se inicia sesión automáticamente.</p>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/verify">{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ machine.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}"><button type="submit">Verificar conexión y capacidades</button></form>
+{% if machine.capabilities %}
+<p><strong>Observación guardada:</strong> {{ machine.observed_at|ts }}. Las capacidades pueden haber cambiado.</p>
+{% call components.table('Capacidades remotas observadas') %}
+<thead><tr><th>Capacidad</th><th>Valor observado</th></tr></thead><tbody>
+{% for project in observed_capabilities %}<tr><th>Protocolo · {{ project.project_id }}</th><td>{{ project.protocol }}</td></tr>
+{% for agent in project.agents %}<tr><th>{{ project.project_id }} / {{ agent.agent_id }}</th><td>Hilo: <code>{{ agent.thread_id or 'No declarado' }}</code><br>Backend: {{ agent.backend }}{% if agent.profile %} · {{ agent.profile }}{% endif %}<br>Operaciones: {{ agent.operations|join(', ') }}<br>Despacho anunciado: {{ 'sí' if agent.dispatch_enabled else 'no' }}. Autorización central independiente.</td></tr>{% endfor %}
+{% endfor %}
+</tbody>{% endcall %}
+<p class="hint">Los proyectos y agentes anunciados no se autorizan por aparecer aquí.</p>
+{% else %}<p>No hay capacidades verificadas. No se presenta esta máquina como lista para trabajar.</p>{% endif %}
+{% endcall %}
+{% include '_remote_availability.html' %}
+{% call components.panel('4. Autorizar proyectos y agentes', id='machine-scope') %}
+<p>El alcance efectivo debe coincidir con tu selección explícita y con lo anunciado por el puente. No necesita copias locales de los proyectos remotos. Guardar no arranca agentes ni publica código. Cambiar el alcance invalida la verificación anterior y exige una nueva consulta antes de habilitar.</p>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/scope{% if settings_project %}?project={{ settings_project|urlencode }}{% endif %}" class="stack">
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ scope_draft.revision }}"><input type="hidden" name="request_key" value="{{ scope_draft.request_key or remote_request_key() }}">
+{% include '_remote_scope.html' %}
+<div class="row"><button type="submit">Guardar alcance autorizado</button>{% if settings_project %}<a href="/settings/projects?project={{ settings_project|urlencode }}">Volver a los ajustes del proyecto</a>{% else %}<a href="/machines/{{ machine.id|urlencode }}">Descartar cambios</a>{% endif %}</div>
+{% if not machine.capabilities %}<p class="hint">Puedes preparar el alcance sin conexión. Después verifica las capacidades antes de habilitar. Una lista de inventario no sustituye la autorización.</p>{% endif %}
+</form>
+{% if machine.projects %}<p>Ajustes del proyecto {% for pid in machine.projects %}<a href="/settings/projects?project={{ pid|urlencode }}">{{ pid }}</a>{{ ' · ' if not loop.last else '' }}{% endfor %}</p>{% endif %}
+{% endcall %}
+{% if machine.transport|default('https') != 'local' %}
+{% include '_remote_preparation.html' %}
+{% include '_remote_bindings.html' %}
+{% endif %}
+{% call components.panel('Gestión de la máquina') %}
+{% if machine.transport|default('https') != 'local' %}{% include '_remote_admin.html' %}{% endif %}
+<p>Pausar impide nuevos trabajos y no cancela los ya iniciados. Deshabilitar conserva el registro, sus intentos y las evidencias; no desinstala nada.</p>
+<div class="row">
+{% if machine.status == 'ready' %}{{ operation('pause', 'Pausar nuevos trabajos') }}{% endif %}
+{% if machine.status == 'paused' %}{{ operation('resume', 'Reanudar máquina') }}{% endif %}
+{% if machine.status == 'probed' and machine.capabilities %}{{ operation('activate', 'Habilitar máquina') }}{% endif %}
+{% if machine.status != 'disabled' %}{{ operation('disable', 'Deshabilitar máquina') }}{% endif %}
+</div>
+{% if machine.transport|default('https') != 'local' %}
+{% if machine.last_plan %}<div class="notice" role="status"><h3>Último comando de mantenimiento preparado</h3><p>{{ remote_actions.get(machine.last_plan.action, machine.last_plan.action) }}. La aplicación en la máquina remota aún no se ha verificado desde aquí.</p><pre class="out" data-maintenance-plan>{{ machine.last_plan.manual_command }}</pre><p>Las evidencias y resultados se conservan. No se ha instalado, revertido ni desinstalado desde esta pantalla.</p></div>{% endif %}
+<h3>Mantenimiento local con comprobación y confirmación</h3>
+<p>El comando consulta el sistema y muestra un plan sin efectos. Para aplicarlo, el responsable añade <code>--apply --expected-sha COMMIT --expected-plan TOKEN</code> usando los valores exactos mostrados. Actualizar requiere un checkout y venv ya preparados en <code>--release-dir</code>. Revisión, respaldo, cambio del servicio propio y verificación de salud se automatizan localmente; la web no afirma que ya se aplicaron. No se cambian Tailscale, permisos ni dependencias y se conservan resultados, intentos y recibos.</p>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/action" class="stack" data-remote-maintenance>
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ machine.revision }}"><input type="hidden" name="request_key" value="{{ remote_request_key() }}">
+{% call components.field('Plan solicitado') %}<select name="action"><option value="prepare_update">Actualizar el puente</option><option value="prepare_rollback">Revertir a la versión anterior</option><option value="prepare_uninstall">Desinstalar conservando evidencias</option></select>{% endcall %}
+{% call components.field() %}<input type="checkbox" name="confirm_plan" value="yes" required> Preparar sólo el plan; lo ejecutará el responsable en la máquina remota.{% endcall %}
+<button type="submit">Preparar plan de mantenimiento</button>
+</form>
+{% endif %}
+{% endcall %}
+{% call components.panel('Historial y evidencias', id='machine-history') %}
+<p>El historial registra solicitudes y observaciones. Una preparación o un envío no es una instalación, ejecución ni aceptación demostrada.</p>
+{% if machine.history %}{% call components.table('Historial de la máquina') %}<thead><tr><th>Momento</th><th>Acción</th><th>Estado registrado</th><th>Evidencia</th></tr></thead><tbody>
+{% for event in machine.history %}<tr><td>{{ (event.at or event.created_at)|ts }}</td><td>{{ event.action or event.kind }}</td><td>{{ event.status or 'Registrado' }}</td><td>{{ event.message or event.summary or '' }}{% if event.command %}<pre class="out">{{ event.command }}</pre>{% endif %}</td></tr>{% endfor %}</tbody>{% endcall %}
+{% else %}<p>No hay operaciones adicionales registradas.</p>{% endif %}
+{% endcall %}
+{% endblock %}

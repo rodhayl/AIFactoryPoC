@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Copia central · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Copia y recuperación', 'Conserva o restaura esta instalación de AIOrchestrator.', 'SISTEMA') }}
+<p><a href="/operation">Volver a Operación</a></p>
+{% for error in errors %}<p role="alert">{{ error }}</p>{% endfor %}
+<p>Afecta a la GUI y la cola de todos los proyectos centrales. No detiene Herdr ni agentes externos. No crea una máquina de despacho ni requiere un puente central.</p>
+<p>Autoridad de esta instalación: <code>{{ authority_id }}</code>. Destino administrativo: <code>central-maintenance</code>.</p>
+<p>{{ 'Nuevos despachos pausados.' if queue_paused else 'Pausa los nuevos despachos en Operación antes de preparar la copia.' }} La pausa no cancela trabajo iniciado.</p>
+<p>La copia puede cerrar esta página. El trabajador finito sigue fuera de la unidad AIO y conserva su recibo. Al volver, usa Comprobar / recuperar, no otra copia. Si AIO no arranca, usa el supervisor o acceso SSH existente para conciliar el mismo intento.</p>
+{% include '_remote_admin.html' %}
+{% endblock %}

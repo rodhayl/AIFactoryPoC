@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% macro job_steps(job) %}
+<ul>{% for step in job.steps %}<li><strong>{{ step.label }}.</strong> {{ step.next_step }} <a href="{{ step.href }}">Abrir paso</a></li>{% endfor %}</ul>
+{% if job.dependencies %}<p>Dependencias: {% for dep in job.dependencies %}{% if dep.href %}<a href="{{ dep.href }}">{{ dep.job_id }}</a>{% else %}{{ dep.task_id }} sin ejecución{% endif %} ({{ 'cierre vigente' if dep.satisfied else 'pendiente' }}){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+{% if job.reservations %}<p>Propietarios de reservas: {% for owner in job.reservations|unique(attribute='job_id') %}<a href="{{ owner.href }}">{{ owner.job_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. No se liberan desde el diagnóstico.</p>{% endif %}
+{% endmacro %}
+{% block title %}{{ 'Traza de ejecución' if trace else 'Operación' }} · AIOrchestrator{% endblock %}
+{% block content %}
+{% if diagnostics %}
+{{ components.page_heading('Operación', 'Qué necesita intervención, por qué espera la cola y dónde continuar.', eyebrow='ESTADO REGISTRADO') }}
+<p><a href="/operation/maintenance">Copia central y ensayo de recuperación</a></p>
+<p class="hint">Lectura local del {{ diagnostics.observed_at|ts }}. No consulta agentes, no reintenta envíos y no acepta entregas. Una fecha antigua no demuestra que un proceso haya muerto.</p>
+{% call components.panel('Despacho único', id='dispatch-status') %}
+<p><strong>{{ 'Nuevos despachos pausados' if diagnostics.paused else 'Nuevos despachos habilitados' }}</strong>. Pausar la cola no detiene ejecuciones activas ni el reloj.</p>
+<form method="post" action="/queue/{{ 'resume' if diagnostics.paused else 'pause' }}">{{ components.csrf_field() }}<button type="submit">{{ 'Reanudar despachos' if diagnostics.paused else 'Pausar nuevos despachos' }}</button></form>
+<p>Reloj de programaciones: {{ 'activo en este proceso' if service.scheduler_running else 'no activo en este proceso' }}. Último pulso: {{ service.last_tick|ts }}.</p>
+{% if service.scheduler_error %}<p class="danger-note">El reloj registró un error. Revisa el servicio antes de esperar nuevos disparos. El mensaje técnico no se expone aquí.</p>{% endif %}
+<p class="hint">Habilitado no demuestra que el despachador o un agente estén trabajando. No hay sondeo de procesos desde esta pantalla.</p>
+{% endcall %}
+<form method="get" action="/operation" class="row">{% call components.field('Proyecto') %}<select name="project"><option value="">Todos los proyectos</option>{% for p in (scope_projects if scope_projects is defined else cfg.projects.values()) %}<option value="{{ p.id }}"{% if diagnostics.project == p.id %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>{% endcall %}<button type="submit">Aplicar filtro</button></form>
+{% call components.panel('Resumen del alcance seleccionado') %}
+<p><strong>{{ diagnostics.metrics.queued }}</strong> en cola · <strong>{{ diagnostics.metrics.active }}</strong> activas según registro · <strong>{{ diagnostics.metrics.blocked }}</strong> bloqueadas o con decisión · <strong>{{ diagnostics.metrics.uncertain }}</strong> inciertas · <strong>{{ diagnostics.metrics.errors }}</strong> errores internos · <strong>{{ diagnostics.metrics.failed }}</strong> fallos técnicos terminados.</p>
+<p>Espera más antigua en cola: {{ duration(diagnostics.metrics.oldest_queue_seconds) }}. Duración media desde envío hasta fin registrado: {{ duration(diagnostics.metrics.mean_execution_seconds) }}. Eventos de recuperación conservados: {{ diagnostics.metrics.recovery_events }}.</p>
+<p class="hint">Recuentos sobre todas las ejecuciones del filtro, no sólo esta página. Los estados activos incluyen bloqueos e incertidumbre. Los fallos y la media incluyen el historial; no son una tasa reciente ni un plazo prometido. Duración excluye fechas ausentes o incoherentes.</p>
+{% endcall %}
+{% call components.panel('Ejecuciones y siguiente paso') %}
+<p>Primero intervención pendiente, después cola y trabajos activos. {{ diagnostics.total }} ejecuciones; página {{ diagnostics.page }}. <a href="/tasks">Volver a las tareas</a>.</p>
+{% for job in diagnostics.jobs %}
+<article class="card" data-diagnostic-job="{{ job.id }}"><h3><a href="{{ job.href }}">{{ job.id }}</a> · {{ STATUS_ES.get(job.status, 'Estado desconocido') }}</h3>
+<p>Proyecto {{ job.project_id }} · agente {{ job.agent_id }} · tarea {{ job.task_id }} revisión {{ job.task_revision }}. Estado actualizado: {{ job.status_at|ts }}.</p>
+{{ job_steps(job) }}
+<p><a href="{{ job.trace_href }}">Reconstruir esta ejecución</a> · Aceptación: {{ job.acceptance.label }}.</p></article>
+{% else %}<p>No hay ejecuciones en esta página. No se deduce disponibilidad del agente a partir de una cola vacía.</p>{% endfor %}
+<nav aria-label="Páginas de diagnóstico">{% if previous_url %}<a href="{{ previous_url }}">Anterior</a>{% endif %} {% if next_url %}<a href="{{ next_url }}">Siguiente</a>{% endif %}</nav>
+{% endcall %}
+{% call components.panel('Recuperar sin duplicar efectos') %}
+<ol><li>Abre la ejecución afectada y comprueba intento de envío, salida, recibos y decisiones, no sólo su último estado.</li><li>Si un envío es incierto, concilia el mismo intento antes de repetirlo. No borres estados ni liberes reservas para hacerlo parecer nuevo.</li><li>Si hay que recuperar el servicio, conserva registros y checkpoints y aplica el procedimiento operativo autorizado. La pausa de cola no es una parada de escritores ni una copia consistente.</li></ol>
+<p>Esta pantalla no reinicia servicios, no restaura copias ni concede permisos. Los permisos del agente se resuelven en su canal autorizado.</p>
+{% endcall %}
+{% else %}
+{{ components.page_heading('Traza de ejecución', 'Cronología local agrupada y siguiente intervención, sin contenido sensible.', eyebrow=trace.job.id) }}
+<p class="hint">Lectura local: no reintenta envíos, no consulta agentes y no modifica aceptaciones.</p>
+<p><a href="/operation">Volver a Operación</a> · <a href="{{ trace.job.href }}">Abrir ejecución y evidencia</a> · <a href="/api{{ trace.job.trace_href }}{% if request.query_params.get('before') %}?before={{ request.query_params.get('before') }}{% endif %}">Ver JSON sanitizado de esta página</a></p>
+{% call components.panel('Paso que requiere atención') %}
+<p>Proyecto {{ trace.job.project_id }} · agente {{ trace.job.agent_id }} · tarea {{ trace.job.task_id }} revisión {{ trace.job.task_revision }} · destino {{ trace.job.mode }}.</p>
+<p>Estado registrado: <strong>{{ STATUS_ES.get(trace.job.status, 'Estado desconocido') }}</strong> al {{ trace.job.status_at|ts }}. Aceptación: {{ trace.job.acceptance.label }}.</p>
+{{ job_steps(trace.job) }}
+<p>Cola hasta reserva o hasta esta lectura: {{ duration(trace.job.queue_seconds) }}. Envío hasta fin o hasta esta lectura: {{ duration(trace.job.execution_seconds) }}. Tiempo desde actualización: {{ duration(trace.job.since_update_seconds) }}.</p>
+<p>Referencia Herdr conservada: {% if trace.job.herdr_reference %}{{ trace.job.herdr_reference.name }} (intención {{ trace.job.herdr_reference.kind }}, {{ trace.job.herdr_reference.at|ts }}){% else %}no disponible para esta ejecución{% endif %}. No consulta el terminal actual.</p>
+<p class="hint">No son observaciones actuales de Herdr ni prueba de terminación externa. No se infiere aceptación de un éxito técnico.</p>
+{% endcall %}
+{% call components.panel('Eventos conservados') %}
+<p>{{ trace.event_count }} eventos en esta página, ordenados del más antiguo al más nuevo. Repeticiones consecutivas se agrupan; las páginas anteriores pueden continuar un grupo.</p>
+{% call components.table('Traza estructurada de ejecución') %}<thead><tr><th>Registro</th><th>Momento</th><th>Paso registrado</th><th>Repeticiones</th></tr></thead><tbody>
+{% for event in trace.events %}<tr><td>#{{ event.first_id }}{% if event.last_id != event.first_id %} a #{{ event.last_id }}{% endif %}</td><td>{{ event.first_at|ts }}{% if event.last_at != event.first_at %}<br>{{ event.last_at|ts }}{% endif %}</td><td>{{ event.label }}<small>{{ event.phase }} · {{ event.kind }}{% if event.error_category %} · {{ event.error_category }}{% endif %}</small></td><td>{{ event.count }}</td></tr>{% else %}<tr><td colspan="4">No hay eventos conservados en esta página. No se reconstruye una historia inexistente.</td></tr>{% endfor %}
+</tbody>{% endcall %}
+{% if trace.has_more %}<a href="{{ trace.job.trace_href }}?before={{ trace.next_before }}">Eventos anteriores</a>{% endif %}
+<p class="hint">Se omiten textos crudos, errores completos, prompts, salidas, recibos, nonces y conexiones. Los IDs permiten localizar los eventos originales en los registros privados. Este JSON no incluye un paquete de evidencias ni credenciales.</p>
+{% endcall %}
+{% endif %}
+{% endblock %}

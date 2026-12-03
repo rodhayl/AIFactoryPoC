@@ -1,0 +1,11 @@
+<div class="attention-list">
+{% for item in attention_rows %}
+<article class="attention-row tone-{{ item.tone }}">
+{{ components.badge(attention_labels[item.kind][0], tone='warn' if item.tone == 'warn' else 'neutral') }}
+<h3><a href="{{ item.href }}">{{ item.title }}</a></h3>
+<p class="hint"><a href="/projects/{{ item.project_id|urlencode }}">{{ item.project_name }}</a>{% if item.agent_name %} · {{ item.agent_name }}{% endif %}</p>
+<p class="reason">{{ item.reason }}</p><p class="next">{{ item.next_step }}</p>
+<div class="row"><a class="button secondary" href="{{ item.href }}">{{ item.action_label or attention_labels[item.kind][1] }}</a>{% if item.observed_at %}<small>Registro: {{ item.observed_at|ts }}</small>{% endif %}</div>
+</article>
+{% else %}{{ components.empty('Sin asuntos pendientes para estos filtros.', 'Puedes ver todo el trabajo en la lista de tareas.') }}{% endfor %}
+</div>

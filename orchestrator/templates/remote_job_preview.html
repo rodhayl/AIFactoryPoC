@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% import '_components.html' as components with context %}
+{% block title %}Revisar encargo externo · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Revisa el encargo antes de guardarlo', 'Todavía no se ha creado ni enviado ningún trabajo.', 'EJECUTOR EXTERNO · VISTA PREVIA') }}
+{% call components.panel(payload.title) %}
+<div class="provenance-grid">
+<div class="provenance-fact"><span class="source-label">Equipo</span><strong>{{ machine.label }}</strong><p>{{ target.transport_label }}</p></div>
+<div class="provenance-fact"><span class="source-label">Proyecto y agente</span><strong>{{ target.project_id }} / {{ target.agent_id }}</strong><p>{{ target.backend_label }}</p></div>
+<div class="provenance-fact"><span class="source-label">Cuándo</span><strong>{{ 'Programación' if delivery == 'schedule' else 'Añadir a la cola ahora' }}</strong><p>{{ ('Activa al confirmar' if draft.activate else 'Quedará pausada') if delivery == 'schedule' else 'Esperará si hay pausa, dependencias o reservas.' }}</p></div>
+</div>
+{% if delivery=='now' %}<p>Seguimiento: {{ {'project':'Política del proyecto al admitir','direct':'Directo','gemma':'Gemma local'}.get(draft.supervision,'Política del proyecto al admitir') }}. Con supervisión se permite una continuación dentro del encargo original.</p>{% endif %}
+<h3>Instrucciones que recibirá el agente</h3><div class="preserve-lines request-preview">{{ payload.instructions }}</div>
+<h3>Criterios de la entrega</h3><ol>{% for criterion in payload.criteria %}<li>{{ criterion }}</li>{% endfor %}</ol>
+<h3>Dependencias elegidas</h3><ul>{% for dependency in draft.dependencies %}<li><code>{{ dependency }}</code></li>{% else %}<li>Sin dependencias seleccionadas.</li>{% endfor %}</ul>
+{% if delivery == 'schedule' %}
+<h3>Horario</h3><p>{{ schedule_summary }}</p>
+<p class="hint">{{ 'Estos instantes son previsiones, no envíos confirmados.' if draft.activate else 'La programación quedará pausada. Estos instantes sólo muestran cómo se interpreta el horario.' }}</p>
+<ol>{% for instant in upcoming %}<li>{{ instant }}</li>{% else %}<li>Sin próximos instantes dentro del horario indicado.</li>{% endfor %}</ol>
+{% endif %}
+<details class="explainer"><summary>Identidad exacta del destino</summary><p>Equipo <code>{{ machine.id }}</code> · proyecto <code>{{ target.project_id }}</code> · agente <code>{{ target.agent_id }}</code> · hilo <code>{{ target.thread_id }}</code> · ejecutor <code>{{ target.backend }}</code>.</p><p>Confirmar vuelve a validar este mismo destino. Si dejó de estar disponible, no se sustituye por otro.</p></details>
+{% endcall %}
+{% call components.panel('Confirmar o volver a editar') %}
+<p>Se usa la cola y el reloj existentes. Guardar no acredita recepción ni ejecución, y el resultado no acepta la entrega por ti.</p>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/jobs" class="stack">
+{{ components.csrf_field() }}
+{% for name, value in draft.items() if name != 'confirm_send' %}
+{% if name == 'activate' %}{% if value %}<input type="hidden" name="activate" value="yes">{% endif %}
+{% elif value is sequence and value is not string %}{% for item in value %}<input type="hidden" name="{{ name }}" value="{{ item }}">{% endfor %}
+{% elif value is not none %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
+{% endfor %}
+{% call components.field() %}<input type="checkbox" name="confirm_send" value="yes" required> Confirmo estas instrucciones para el proyecto, agente e hilo indicados, con la cola u horario revisados.{% endcall %}
+<div class="row"><button type="submit">{{ 'Confirmar programación' if delivery == 'schedule' else 'Confirmar y añadir a la cola' }}</button><button type="submit" formaction="/machines/{{ machine.id|urlencode }}/jobs/form" formnovalidate class="secondary">Volver a editar</button><a href="/machines/{{ machine.id|urlencode }}/jobs">Cancelar sin guardar</a></div>
+<p class="hint">No se amplían permisos ni presupuestos. Se conserva la identidad de solicitud al volver y confirmar.</p>
+</form>
+{% endcall %}
+{% endblock %}

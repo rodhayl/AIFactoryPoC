@@ -1,0 +1,248 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% if live %}{% set refresh = 4 %}{% endif %}
+{% block title %}{{ job.id }} · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.execution_top(job.title, job.project_id, project.label if project else job.project_id,
+    agent.label if agent else job.agent_id, workflow.phases[1].state, job.updated_at, workflow.action,
+    workflow.next_step, acceptance.label if acceptance and acceptance.required else '') }}
+<div class="reading-toolbar"><p class="hint">{{ job.id }} · Solicitado {{ job.created_at|ts }}</p><button type="button" class="secondary" data-reading-toggle="job-reading" aria-controls="job-reading" aria-expanded="false" hidden>Mostrar detalles</button></div>
+<div id="job-reading">
+<nav class="section-jumps" aria-label="Contenido del encargo"><a href="#request">Lo que se pidió</a><a href="#result">Informe del agente</a><a href="/jobs/{{ job.id }}/reviews">Opinión del modelo</a>{% if acceptance and acceptance.required %}<a href="#local-acceptance">Tu decisión</a>{% endif %}<a href="#technical-details">Detalle técnico</a></nav>
+<p><a href="/tasks/{{ job.task_id }}">← Tarea y ejecuciones</a></p>
+{% if dup %}<p class="badge warn">Envío repetido detectado: es el mismo encargo, no se ha creado otro.</p>{% endif %}
+<details class="explainer"><summary>Mensajes vinculados y contexto del proyecto</summary>
+{% if target.mode == 'control' %}<p>El resultado finito y la observación separada del CONTROL global se muestran en el <a href="#result">seguimiento de este encargo</a>. <a href="{{ return_context_url }}" data-inbox-context>Mensajes del proyecto como contexto, sin atribución al encargo</a>.</p>
+{% elif has_configured_returns %}<p><a href="/inbox?project={{ job.project_id|urlencode }}&amp;assignment={{ job.id|urlencode }}">Retornos vinculados por configuración a este encargo</a>. El vínculo no prueba que cada mensaje sea respuesta al encargo.</p>
+{% else %}<p>No hay una fuente de retorno configurada para este encargo. <a href="{{ return_context_url }}" data-inbox-context>Ver mensajes del proyecto o agente como contexto, sin atribución al encargo</a>.</p>{% endif %}
+</details>
+{% if target.mode == 'goal_acp' %}
+<p><a href="/goals/{{ target.goal|urlencode }}#goal-item-{{ target.item|urlencode }}">Ver seguimiento y pruebas del objetivo</a> · {{ job.project_id }} / {{ job.agent_id }} · {{ "Sesión vinculada" if target.session else "Sin ID de sesión confirmado" }}</p>
+{% endif %}
+{% if metadata_unknown %}
+{% call components.panel('Metadatos de ejecución no interpretables', tone='alert', id='retained-metadata') %}
+<p>El destino o el detalle de una intención no se puede leer. Se conservan los bytes originales, el estado, historial y reservas; no se sustituyen por un destino gestionado ni se deduce ausencia de envío.</p>
+<p>Esta ficha queda en consulta: concilia el registro original con su propietario antes de usar sus acciones. La consulta no repara datos ni cambia permisos, decisiones o aceptación.</p>
+{% endcall %}
+{% endif %}
+{% if job.blocked_reason %}
+{% call components.panel(tone='alert', id='execution-blocked') %}
+  <h2>Bloqueo</h2>
+  <p>{{ job.blocked_reason }}</p>
+  {% if project and agent and not metadata_unknown and target.mode != 'goal_acp' %}<p class="hint">El orquestador nunca aprueba permisos. Resuélvelo en Herdr: <code>herdr agent attach {{ agent.herdr_name(project.id) }}</code></p>
+  {% else %}<p class="hint">El orquestador nunca aprueba permisos. Se conserva la pregunta original; no hay un destino interpretable y configurado para deducir un comando Herdr. Concilia con el propietario original sin elegir otro agente.</p>{% endif %}
+  {% if job.blocked_excerpt %}<pre class="out tail">{{ job.blocked_excerpt }}</pre>{% endif %}
+{% endcall %}
+{% endif %}
+
+{% if recovery %}
+{% call components.panel('Recuperar este mismo encargo', tone='alert', id='graph-recovery') %}
+<p>El grafo se detuvo por un error interno. Recuperarlo continúa desde su checkpoint e intenciones conservadas, sin reiniciar el servicio ni crear otro encargo. Puede continuar el trabajo autorizado; no es una consulta pasiva.</p>
+<p>Un envío incierto se concilia sin reenviarlo. Los permisos, decisiones pendientes, aceptación y reservas siguen su recorrido original. Una causa que siga presente puede volver a impedir el avance.</p>
+{% if recovery.available %}
+<form method="post" action="/jobs/{{ job.id }}/recover">
+  {{ components.csrf_field() }}
+  <input type="hidden" name="request_key" value="{{ recovery_key }}">
+  <input type="hidden" name="fingerprint" value="{{ recovery.fingerprint }}">
+  <button type="submit">Recuperar el mismo grafo</button>
+</form>
+{% else %}<p>{{ recovery.reason }}</p>{% endif %}
+{% endcall %}
+{% endif %}
+
+{% if decision %}
+{% call components.panel(tone='alert', id='execution-decision') %}
+  <h2>Decisión necesaria</h2>
+  <p>{{ decision.question }}</p>
+  {% if decision.evidence %}<pre class="out">{{ decision.evidence|tojson(indent=1) }}</pre>{% endif %}
+  <div class="row">
+  {% for c in decision.choices %}
+  <form method="post" action="/jobs/{{ job.id }}/decide">
+    {{ components.csrf_field() }}
+    <input type="hidden" name="decision_key" value="{{ decision_key }}">
+    <input type="hidden" name="interrupt_id" value="{{ decision.interrupt_id }}">
+    <input type="hidden" name="choice" value="{{ c }}">
+    <button type="submit"{% if c in ("resend","mark_failed","cancel") %} class="secondary"{% endif %}>{{ CHOICES_ES.get(c, c) }}</button>
+  </form>
+  {% endfor %}
+  </div>
+{% endcall %}
+{% endif %}
+
+{% if not workflow.terminal %}
+{% call components.panel('Estado técnico conservado' if workflow.terminal else 'Por qué espera este encargo', id='wait-explanation') %}
+{% if wait_info %}
+<p class="hint">Lectura del registro a {{ wait_info.observed_at|ts }}. Estado técnico actualizado {{ wait_info.status_at|ts }}. No consulta Herdr, llama a modelos, cambia la cola ni calcula una hora garantizada de envío.</p>
+<ul>{% for reason in wait_info.reasons %}<li>{{ components.state_next(reason.text, reason.next_step) }}</li>{% endfor %}</ul>
+<p>Prioridad {{ wait_info.priority }} · intención de envío {{ wait_info.send_state }} · último estado de agente {{ wait_info.agent_status or 'sin observación' }}.</p>
+{% if wait_info.dependencies %}<h3>Dependencias de la versión {{ wait_info.task_revision }} de tarea de esta ejecución</h3><ul>{% for dep in wait_info.dependencies %}<li><a href="/tasks/{{ dep.task_id }}">{{ dep.task_id }}</a>: {% if dep.last_job_id %}<a href="/jobs/{{ dep.last_job_id }}">{{ dep.last_job_id }}</a> · {{ STATUS_ES.get(dep.last_status,dep.last_status) }}{% else %}sin ejecución registrada{% endif %} · {{ 'cumple la regla de dependencia' if dep.satisfied else 'no cumple la regla de dependencia' }}</li>{% endfor %}</ul><p class="hint">Se consulta la última ejecución de cada dependencia, no una versión posterior de la tarea de este encargo. La última ejecución debe tener éxito técnico y aceptación humana vigente si se solicitó. Jev no acepta la entrega ni libera dependencias.</p>{% endif %}
+{% if wait_info.reservations %}<h3>Reservas registradas</h3><ul>{% for held in wait_info.reservations %}<li>{{ held.resource }}: {% if held.owner_status %}<a href="/jobs/{{ held.job_id }}">{{ held.job_id }}</a> · {{ STATUS_ES.get(held.owner_status,held.owner_status) }}{% else %}<code>{{ held.job_id }}</code> · ocupante sin ejecución localizable{% endif %}{% if held.job_id == wait_info.job_id %} (esta misma ejecución){% endif %} · desde {{ held.at|ts }}.</li>{% endfor %}</ul><p class="hint">Una reserva no demuestra que el agente siga ocupado en vivo. Las reservas propias de una ejecución en curso no son otro trabajo que la bloquee.</p>{% endif %}
+<p>Destino guardado: {{ 'ejecutor ACP del objetivo' if wait_info.target.mode == 'goal_acp' else 'conversación fijada' if wait_info.target.mode == 'pinned' else ('agente gestionado' if wait_info.target.mode == 'managed' else ('CONTROL Git' if wait_info.target.mode == 'control' else 'no interpretable')) }}. Su identidad real no se verifica al abrir este panel.</p>
+{% if wait_info.occurrence %}<p>Ocurrencia prevista {{ wait_info.occurrence.local_label }} · estado {{ wait_info.occurrence.status }}{% if wait_info.schedule %} · <a href="/schedules/{{ wait_info.schedule.id }}">programación {{ wait_info.schedule.id }}</a> {{ SCHED_STATE_ES.get(wait_info.schedule.state,wait_info.schedule.state) }} · próximo disparo {{ wait_info.schedule.next_fire_utc|ts }}{% endif %}.</p><p class="hint">Esta ejecución ya existe. El próximo disparo es para ocurrencias futuras, no su hora de envío. Pausar la programación no cancela lo ya encolado.</p>{% endif %}
+{% else %}<p>No se pudo recuperar una lectura actual de esta ejecución.</p>{% endif %}
+{% endcall %}
+
+{% endif %}
+{% if target.mode == 'control' %}
+{% call components.panel('Seguimiento de este encargo CONTROL', id='result', attrs={'data-control-followup':job.id, 'data-followup-state':control_followup.status, 'data-followup-stale':'true' if control_followup.stale else 'false'}) %}
+<h3>Publicación</h3>
+<p>{{ STATUS_ES.get(job.status, job.status) }}. {{ job.status_detail or '' }}</p>
+{% set ci = intents|selectattr('kind','equalto','send_prompt')|first %}
+{% if control_followup.publication %}
+{% call components.table('Identidad de la publicación de este encargo') %}
+<tr><th>Commit publicado</th><td><code>{{ control_followup.publication.commit }}</code></td></tr>
+<tr><th>SHA-256 de CONTROL</th><td><code>{{ control_followup.publication.control_sha256 }}</code></td></tr>
+<tr><th>Archivo del encargo</th><td><code>{{ control_followup.publication.assignment_path }}</code></td></tr>
+<tr><th>SHA-256 del encargo</th><td><code>{{ control_followup.publication.assignment_sha256 }}</code></td></tr>
+{% endcall %}
+{% elif ci and ci.detail.commit %}<p>Commit conservado: <code>{{ ci.detail.commit }}</code>. Encargo: <code>{{ ci.detail.assignment_path }}</code>. Su vínculo de seguimiento no está verificado.</p>{% endif %}
+{% include '_control_job_result.html' %}
+<h3>Observación del lector · CONTROL global</h3>
+<p role="status"><strong>{{ control_global_guidance.label }}</strong>{% if control_followup.stale %} · Observación obsoleta o no verificable{% endif %}.</p>
+<p>{{ control_followup.reason }}</p>
+<p>Última observación incorporada: {{ control_followup.last_observed_at|ts }}. <a href="/jobs/{{ job.id }}#result">Actualizar vista retenida</a>.</p>
+<p>Fuente fijada: <code>{{ control_followup.source.id if control_followup.source else 'sin fuente fijada' }}</code>{% if control_followup.source %} · origen esperado: <code>{{ control_followup.source.expected_source }}</code>{% endif %}.</p>
+<p class="hint">Esta vista usa la evidencia retenida de este encargo. Abrirla o actualizarla no consulta al lector, a Git, a Herdr ni a un proveedor. La fecha de observación no indica actividad del propietario. Un CONTROL sucesor o el último FINISHED del proyecto no sustituyen esta identidad. Un resultado finito no requiere finish del CONTROL global.</p>
+<h3>Aceptación y propietario del CONTROL global</h3>
+{% if control_followup.status in ('ACCEPTED_PENDING', 'FINISHED') and control_followup.owner %}
+<p>Propietario: <code>{{ control_followup.owner.executor_id }}</code> · aceptación <code>{{ control_followup.owner.acceptance_id }}</code> · {{ control_followup.owner.accepted_at }}.</p>
+<p class="hint">Es aceptación del CONTROL global por su propietario, no aceptación de esta entrega ni prueba de ejecución en curso. Una notificación NOTIFIED_UNVERIFIED tampoco prueba ejecución.</p>
+{% else %}<p>No hay aceptación del propietario verificable en la observación actual. Esto no demuestra ausencia de actividad o efectos.</p>{% endif %}
+<h3>Recibo y declaración de cierre del CONTROL global</h3>
+{% if control_followup.status == 'FINISHED' and control_followup.receipt and control_followup.closure.declared_complete %}
+<p data-control-closure="declared">El propietario declaró el CONTROL global íntegro completado, no este encargo por separado · {{ control_followup.closure.declared_at or 'fecha de cierre no disponible' }}. Declaración: <code>{{ control_followup.closure.declaration }}</code>.</p>
+<p>Recibo retenido SHA-256: <code>{{ control_followup.receipt.sha256 }}</code> · origen: {{ control_followup.receipt.source_kind }}.</p>
+{% if control_followup.receipt.exportable %}<details data-control-receipt><summary>Leer el recibo retenido de este CONTROL</summary><pre class="out">{{ control_followup.receipt.text }}</pre></details>{% else %}<p>El contenido del recibo no es mostrable; se conserva su referencia e integridad.</p>{% endif %}
+<p class="hint">La integridad y el vínculo del recibo no demuestran cumplimiento de los criterios ni aceptación del resultado. Cumplimiento: UNVERIFIED. Aceptación de la entrega: NOT_REVIEWED. No se cambia a éxito técnico ni se liberan dependencias por esta declaración.</p>
+{% else %}<p>No hay recibo de cierre global verificable en la observación actual. No se deduce que el trabajo no se haya ejecutado ni se reenvía por esta ausencia.</p>{% endif %}
+{% if control_followup.last_verified and control_followup.stale %}
+<details data-control-previous><summary>Última evidencia verificable conservada, no vigente</summary>
+<p>Observación histórica incorporada: {{ control_followup.last_verified.observed_at|ts }}.</p>
+<p>Estado histórico: {{ control_followup.last_verified.status }}. No sustituye la observación actual UNKNOWN ni acredita actividad actual.</p>
+{% if control_followup.last_verified.source %}<p>Fuente histórica: <code>{{ control_followup.last_verified.source.id }}</code> · origen <code>{{ control_followup.last_verified.source.expected_source }}</code>.</p>{% endif %}
+{% if control_followup.last_verified.publication %}<p>CONTROL histórico SHA-256: <code>{{ control_followup.last_verified.publication.control_sha256 }}</code>.</p>{% endif %}
+{% if control_followup.last_verified.owner %}<p>Propietario histórico: <code>{{ control_followup.last_verified.owner.executor_id }}</code> · aceptación <code>{{ control_followup.last_verified.owner.acceptance_id }}</code>.</p>{% endif %}
+{% if control_followup.last_verified.receipt %}<p>SHA-256 del recibo histórico: <code>{{ control_followup.last_verified.receipt.sha256 }}</code>.</p>{% if control_followup.last_verified.receipt.exportable %}<pre class="out">{{ control_followup.last_verified.receipt.text }}</pre>{% endif %}{% endif %}
+</details>
+{% endif %}
+{% if control_followup.history %}
+<details data-control-history><summary>Historial de observaciones de este encargo</summary>
+{% call components.table('Historial de seguimiento de este CONTROL') %}
+<thead><tr><th>Incorporada</th><th>Estado y motivo</th><th>Origen</th><th>Propietario y recibo</th></tr></thead>
+<tbody>{% for item in control_followup.history %}<tr>
+<td>{{ item.observed_at|ts }}</td><td>{{ item.status }}<br>{{ item.reason }}</td>
+<td>{{ item.source.id if item.source else 'sin fuente verificable' }}</td>
+<td>{% if item.owner %}<code>{{ item.owner.executor_id }}</code>{% endif %}{% if item.receipt %}<br><code>{{ item.receipt.sha256 }}</code>{% endif %}</td>
+</tr>{% endfor %}</tbody>
+{% endcall %}
+<p class="hint">Son observaciones históricas, no nuevos envíos ni pruebas de actividad actual. La observación vigente se indica arriba.</p>
+</details>
+{% endif %}
+<p>{% if project %}<a href="/projects/{{ project.id }}/control">Ver el lector y propietario CONTROL existentes como contexto del proyecto</a>. No se toma su último estado global como resultado de este encargo.{% else %}El proyecto conservado no figura en la configuración local actual; no se deduce otro lector CONTROL.{% endif %}</p>
+<p class="hint" data-control-withdrawal>Retirar o sustituir un encargo ya publicado requiere conciliarlo con su propietario por el canal existente, citando este job y su publicación. Pausar el horario no retira lo publicado. No borres el historial ni uses finish para fingir una cancelación.</p>
+{% if job.status == 'control_uncertain' and not metadata_unknown %}<form method="post" action="/jobs/{{ job.id }}/control-reconcile">{{ components.csrf_field() }}<button type="submit">Comprobar publicación en Git (sin reenviar)</button></form>{% endif %}
+{% endcall %}
+{% elif result_unknown %}{% call components.panel('Recibo no interpretable', id='result') %}<p>Se conserva el registro original, el estado técnico y la salida. No se deduce éxito ni ausencia de recibo a partir de datos ilegibles.</p>{% endcall %}
+{% elif result %}
+{% call components.panel(id='result', attrs={'data-provenance':'agent'}) %}
+  <span class="source-label">Declarado por el ejecutor</span><h2>Informe del agente {% if result.ok %}{% call components.badge(tone="ok") %}comprobación técnica superada{% endcall %}{% else %}{% call components.badge(tone="warn") %}comprobación técnica no superada{% endcall %}{% endif %}</h2>
+  <p class="hint">AIO comprueba formato y vínculo con el encargo, no el contenido de archivos ni la aceptación.</p>
+  {% if result.problems %}<ul>{% for p in result.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.data %}
+  <p>{{ result.data.summary }}</p>
+  {% call components.table('Criterios y evidencias del resultado') %}
+    <tr><th>#</th><th>Criterio</th><th>Según el agente</th><th>Prueba o referencia declarada</th></tr>
+    {% for c in criteria %}{% set r = (result.data.criteria or [])|selectattr("id","equalto",loop.index)|first %}
+    <tr><td>{{ loop.index }}</td><td>{{ c }}</td><td>{{ ("sí" if r.met else "no") if r else "sin declaración" }}</td><td>{{ r.evidence if r else "—" }}</td></tr>
+    {% endfor %}
+  {% endcall %}
+  <details><summary>Detalles técnicos</summary><p>SHA-256 del recibo: <code>{{ result.sha256 }}</code></p></details>
+  {% endif %}
+{% endcall %}
+{% else %}{% call components.panel('Resultado', id='result') %}<p>Sin recibo de resultado para esta ejecución. Consulta su estado técnico y la salida conservada.</p>{% endcall %}{% endif %}
+{% include "_local_acceptance.html" %}
+{% include '_delivery_cards.html' %}
+{% with resolution=workflow.history_resolution %}{% include "_history_resolution.html" %}{% endwith %}
+{{ components.workflow(workflow, false) }}
+{% if target.mode not in ("control","goal_acp") %}<details class="workflow-details" id="output-details" data-remember-open data-reading-detail {% if not workflow.terminal %}open{% endif %}><summary>Salida del agente y estado de captura</summary>
+{% call components.panel(id='output') %}
+  <h2>Salida del agente {% if job.output_at %}<small>({{ job.output_at|ts }})</small>{% endif %}</h2>
+  {% set send = intents|selectattr('kind','equalto','send_prompt')|first %}
+  {% set capture = workflow.capture %}
+  {% if capture %}<p class="hint">Captura: {{ {'settled':'asentada: agente inactivo y dos lecturas estables','waiting':'esperando asentamiento, reserva conservada','timeout':'incompleta: límite de espera agotado','target_changed':'incompleta: destino cambió o desapareció','ownership_lost':'incompleta: reserva no conservada','identity_unverified':'incompleta: identidad de envío insuficiente','read_error':'incompleta: error de lectura','blocked':'incompleta: agente bloqueado','not_sent':'sin captura: no se envió'}.get(capture.state,'sin confirmación de asentamiento') }}. Comprobada {{ capture.checked_at|ts }}. {% if capture.binding == 'terminal_only' %}Vínculo limitado al terminal: no había identificador de conversación guardado.{% endif %}</p>{% else %}<p class="hint">Captura histórica sin comprobación de asentamiento; no se vuelve a leer el agente al abrir esta página.</p>{% endif %}
+  <p class="hint">Última cola de terminal, limitada a 200 líneas y 20.000 caracteres; puede contener texto anterior. Es distinta del recibo del agente y no prueba por sí sola la respuesta completa ni la aceptación de la entrega.</p>
+  {% if job.output_text %}<pre class="out tail">{{ job.output_text }}</pre>{% else %}<p>Sin salida capturada.</p>{% endif %}
+{% endcall %}
+
+</details>{% endif %}
+<details class="workflow-details" id="technical-details" data-remember-open data-reading-detail ><summary>Datos y controles de ejecución</summary>
+{% call components.panel(id='execution-controls') %}
+  
+  <p>{% call components.badge(state=job.status) %}{{ STATUS_ES.get(job.status, job.status) }}{% endcall %} {{ job.status_detail or "" }}</p>
+  {% call components.table('Datos de la ejecución') %}
+    <tr><th>Proyecto</th><td>{% if project %}{{ project.label }} <code>{{ project.path }}</code>{% else %}Proyecto sin configuración local actual · identificador conservado <code>{{ job.project_id }}</code>{% endif %}</td></tr>
+    <tr><th>Agente</th><td>{% if target.mode == "goal_acp" %}{{ job.agent_id }} · ACP{% elif agent %}{{ agent.label }}{% if project and not metadata_unknown and target.mode != 'goal_acp' %} <code>{{ agent.herdr_name(project.id) }}</code>{% else %} · identificador conservado <code>{{ job.agent_id }}</code>{% endif %}{% elif target.mode == "control" %}Propietario CONTROL existente{% else %}Agente sin configuración actual · identificador conservado <code>{{ job.agent_id }}</code>{% endif %}</td></tr>
+    {% if target.mode != "goal_acp" %}<tr><th>Última observación de Herdr</th><td>{{ job.agent_status or "—" }}</td></tr>{% endif %}
+    <tr><th>Tarea</th><td><a href="/tasks/{{ job.task_id }}">{{ job.task_id or "—" }}</a>{% if job.task_revision %} versión de tarea {{ job.task_revision }}{% endif %} · prioridad {{ job.priority }}</td></tr>
+    {% if occurrence %}<tr><th>Programación</th><td><a href="/schedules/{{ occurrence.schedule_id }}">{{ occurrence.schedule_id }}</a> · ocurrencia {{ occurrence.id }} prevista {{ occurrence.local_label }}{% if occurrence.coalesced %} (+{{ occurrence.coalesced }} consolidados){% endif %}</td></tr>{% endif %}
+    <tr><th>Destino</th><td>{% if target.mode == "goal_acp" %}Ejecutor ACP del objetivo · {{ target.machine }}{% elif target_unknown %}Destino no interpretable; no se elige otro{% elif target.mode == "control" %}CONTROL Git fijado; no se crea otro ejecutor{% elif target.mode == "pinned" %}Conversación fijada · terminal <code>{{ target.terminal_id }}</code> · conversación <code>{{ target.conversation_id or "no disponible" }}</code>{% else %}Agente gestionado{% endif %}</td></tr>
+    <tr><th>Intentos de envío</th><td>{{ job.attempts }}</td></tr>
+    <tr><th>Solicitado por</th><td>{{ job.created_by }} · {{ job.created_at|ts }}</td></tr>
+    <tr><th>{{ "Publicado en Git" if target.mode == "control" else "Enviado" }}</th><td>{{ job.sent_at|ts }}</td></tr>
+    <tr><th>{{ "Paso de publicación terminado" if target.mode == "control" else "Terminado" }}</th><td>{{ job.finished_at|ts }}</td></tr>
+  {% endcall %}
+  {% if can_cancel and job.status in ("queued", "control_blocked", "reserved", "preparing", "waiting_agent", "blocked") %}
+  <form method="post" action="/jobs/{{ job.id }}/cancel">
+    {{ components.csrf_field() }}
+    <button type="submit" class="secondary">Cancelar (aún no enviado)</button>
+  </form>
+  {% endif %}
+{% endcall %}
+
+</details>
+<details class="workflow-details" id="request-details" data-remember-open data-reading-detail ><summary>Encargo e instrucciones de esta versión</summary>
+{% call components.panel(id='request') %}
+  <span class="source-label">Instrucciones originales</span><h2>Lo que se pidió</h2>
+  <p class="hint">Una versión guarda las instrucciones y criterios usados en esta ejecución. Una revisión de entrega es una valoración aparte, manual y en modo sombra.</p>
+  <pre class="out">{{ job.instructions }}</pre>
+  <ol>{% for c in criteria %}<li>{{ c }}</li>{% endfor %}</ol>
+  {% include '_ticket_preparation.html' %}
+{% endcall %}
+
+</details>
+{% if workflow.terminal %}
+<details class="workflow-details" id="wait-details" data-remember-open data-reading-detail ><summary>Estado y explicación técnica conservada</summary>
+{% call components.panel('Estado técnico conservado' if workflow.terminal else 'Por qué espera este encargo', id='wait-explanation') %}
+{% if wait_info %}
+<p class="hint">Lectura del registro a {{ wait_info.observed_at|ts }}. Estado técnico actualizado {{ wait_info.status_at|ts }}. No consulta Herdr, llama a modelos, cambia la cola ni calcula una hora garantizada de envío.</p>
+<ul>{% for reason in wait_info.reasons %}<li>{{ components.state_next(reason.text, reason.next_step) }}</li>{% endfor %}</ul>
+<p>Prioridad {{ wait_info.priority }} · intención de envío {{ wait_info.send_state }} · último estado de agente {{ wait_info.agent_status or 'sin observación' }}.</p>
+{% if wait_info.dependencies %}<h3>Dependencias de la versión {{ wait_info.task_revision }} de tarea de esta ejecución</h3><ul>{% for dep in wait_info.dependencies %}<li><a href="/tasks/{{ dep.task_id }}">{{ dep.task_id }}</a>: {% if dep.last_job_id %}<a href="/jobs/{{ dep.last_job_id }}">{{ dep.last_job_id }}</a> · {{ STATUS_ES.get(dep.last_status,dep.last_status) }}{% else %}sin ejecución registrada{% endif %} · {{ 'cumple la regla de dependencia' if dep.satisfied else 'no cumple la regla de dependencia' }}</li>{% endfor %}</ul><p class="hint">Se consulta la última ejecución de cada dependencia, no una versión posterior de la tarea de este encargo. La última ejecución debe tener éxito técnico y aceptación humana vigente si se solicitó. Jev no acepta la entrega ni libera dependencias.</p>{% endif %}
+{% if wait_info.reservations %}<h3>Reservas registradas</h3><ul>{% for held in wait_info.reservations %}<li>{{ held.resource }}: {% if held.owner_status %}<a href="/jobs/{{ held.job_id }}">{{ held.job_id }}</a> · {{ STATUS_ES.get(held.owner_status,held.owner_status) }}{% else %}<code>{{ held.job_id }}</code> · ocupante sin ejecución localizable{% endif %}{% if held.job_id == wait_info.job_id %} (esta misma ejecución){% endif %} · desde {{ held.at|ts }}.</li>{% endfor %}</ul><p class="hint">Una reserva no demuestra que el agente siga ocupado en vivo. Las reservas propias de una ejecución en curso no son otro trabajo que la bloquee.</p>{% endif %}
+<p>Destino guardado: {{ 'ejecutor ACP del objetivo' if wait_info.target.mode == 'goal_acp' else 'conversación fijada' if wait_info.target.mode == 'pinned' else ('agente gestionado' if wait_info.target.mode == 'managed' else ('CONTROL Git' if wait_info.target.mode == 'control' else 'no interpretable')) }}. Su identidad real no se verifica al abrir este panel.</p>
+{% if wait_info.occurrence %}<p>Ocurrencia prevista {{ wait_info.occurrence.local_label }} · estado {{ wait_info.occurrence.status }}{% if wait_info.schedule %} · <a href="/schedules/{{ wait_info.schedule.id }}">programación {{ wait_info.schedule.id }}</a> {{ SCHED_STATE_ES.get(wait_info.schedule.state,wait_info.schedule.state) }} · próximo disparo {{ wait_info.schedule.next_fire_utc|ts }}{% endif %}.</p><p class="hint">Esta ejecución ya existe. El próximo disparo es para ocurrencias futuras, no su hora de envío. Pausar la programación no cancela lo ya encolado.</p>{% endif %}
+{% else %}<p>No se pudo recuperar una lectura actual de esta ejecución.</p>{% endif %}
+{% endcall %}
+
+</details>
+{% endif %}
+<details class="workflow-details" id="intent-details" data-remember-open data-reading-detail ><summary>{{ "Registro del intento ACP" if target.mode == "goal_acp" else "Registro de envíos y referencias Herdr" }}</summary>
+{% call components.panel() %}
+  <h2>{{ 'Registro del intento ACP' if target.mode == 'goal_acp' else 'Registro de envíos y referencias Herdr' }}</h2>
+  {% call components.table('Registro del intento ACP' if target.mode == 'goal_acp' else 'Registro de envíos y referencias Herdr') %}
+    <tr><th>Efecto</th><th>Estado</th><th>Detalle</th><th>Actualizado</th></tr>
+    {% for i in intents %}<tr><td>{{ i.kind }}</td><td>{{ i.state }}</td><td>{% if i.detail_unknown %}Detalle no interpretable; original conservado{% else %}<code>{{ i.detail|tojson }}</code>{% endif %}</td><td>{{ i.updated_at|ts }}</td></tr>{% endfor %}
+  {% endcall %}
+{% endcall %}
+
+</details>
+<details class="workflow-details" id="history-details" data-remember-open data-reading-detail ><summary>Historial de ejecución</summary>
+{% call components.panel(id='execution-history') %}
+  <h2>Historial</h2>
+  {% call components.table('Historial de la ejecución') %}
+    {% for e in events %}<tr><td>{{ e.at|ts }}</td><td>{{ e.kind }}</td><td>{{ e.message }}</td></tr>{% endfor %}
+  {% endcall %}
+{% endcall %}
+</details>
+</div>
+{% endblock %}

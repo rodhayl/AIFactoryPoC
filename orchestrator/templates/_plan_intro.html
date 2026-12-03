@@ -1,0 +1,13 @@
+<div class="draft-status">
+  <p><strong>{{'Inicio autónomo · contraste del plan' if auth.autonomy=='yolo' and q.note.startswith('Inicio autónomo pendiente') else 'YOLO detenido antes del despacho' if auth.autonomy=='yolo' and q.note.startswith('Inicio autónomo detenido') else 'Pendiente de tu aprobación'}}</strong> · {{q.project}} · Revisión {{q.revision}}</p>
+  <p>Plan de <b>{{auth.external_planner.model if auth.external_planner else auth.model}}</b> · Ejecuta <b>{{q.agent}}</b></p>
+  <div class="draft-links"><details class="request-brief"><summary>Leer el encargo completo</summary><p>{{q.scope}}</p></details>
+  <details><summary>Configuración y consumo</summary><dl><dt>Supervisor</dt><dd>{{auth.model}}</dd><dt>Destino</dt><dd>{{auth.destination or 'Sin integración Git'}}</dd>
+  {% if auth.work_branch %}<dt>Rama de trabajo</dt><dd>{{auth.work_branch}}</dd>{% endif %}<dt>Sesión</dt><dd>{{q.session or 'Pendiente de creación'}}</dd>
+  {% if plan_usage %}<dt>Tokens del planificador</dt><dd>{{plan_usage.prompt_tokens|default('sin dato')}} de entrada · {{plan_usage.completion_tokens|default('sin dato')}} de salida</dd>{% endif %}</dl></details></div>
+  <nav class="plan-jumps" aria-label="Secciones del borrador"><a href="#plan-deliverables">{{plan|length}} {{'entrega' if plan|length==1 else 'entregas'}}</a>{% if critique %}<a href="#reading-title">Revisión de Gemma</a>{% endif %}<a href="#plan-decision">Ir a la decisión</a></nav>
+</div>
+{% if first_use_intervention or q.note %}<p class="danger-note">{{first_use_intervention or q.note}}</p>{% endif %}
+
+{% if can_repair_checks %}<form method="post" action="/goals/{{q.id}}/repair-checks">{{c.csrf_field()}}<input type="hidden" name="revision" value="{{q.revision}}"><button>Reparar las pruebas y continuar en YOLO</button>
+<p>AIO puede corregir la preparación de una prueba usando un recorrido que ya figura en el plan, o pedir a Gemma una comprobación adicional. El borrador corregido pasa de nuevo por la revisión de Gemma antes de empezar.</p></form>{% endif %}

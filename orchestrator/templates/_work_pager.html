@@ -1,0 +1,7 @@
+{% if pager and pager.last > 1 %}
+<nav class="row" aria-label="Paginación">
+{% if pager.previous %}<a href="{{ pager.previous }}">Anterior</a>{% endif %}
+<span>Página {{ pager.number }} de {{ pager.last }} · {{ pager.total }} registros</span>
+{% if pager.next %}<a href="{{ pager.next }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}

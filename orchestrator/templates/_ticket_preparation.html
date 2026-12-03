@@ -1,0 +1,9 @@
+{% if ticket_note %}
+<section aria-label="Anexo orientativo de Gemma">
+  <h3>Anexo orientativo de Gemma</h3>
+  <p class="hint">{% if ticket_note.included %}Anexo fijado en el intento de envío.{% elif ticket_note.send_fixed %}Sólo en esta ficha. No formó parte del intento registrado.{% else %}Disponible en esta ficha. Se puede incluir si el canal lo admite.{% endif %}</p>
+  <p class="preserve-lines">{{ ticket_note.text }}</p>
+</section>
+{% elif preparation_reason %}
+<details><summary>Preparación de Gemma sin anexo</summary><p>{{ preparation_reason }} El encargo conserva sus instrucciones originales.</p></details>
+{% endif %}

@@ -1,0 +1,24 @@
+{% import '_components.html' as components with context %}
+{% extends 'base.html' %}
+{% block content %}
+{{ components.page_heading('CONTROL: operación no confirmada',project.label,'PROYECTOS') }}
+{% for error in errors %}<p role="alert">{{ error }}</p>{% endfor %}
+<p>Se conserva el borrador y su revisión ORIGINAL. Este error no acredita ausencia de efectos y recargar no autoriza otra operación. <a href="/projects/{{ project.id }}/control" target="_blank" rel="noopener">Abrir el CONTROL en otra pestaña para conciliar</a>; este borrador permanece aquí.</p>
+<form method="post" action="/projects/{{ project.id }}/control/action">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% for key in ('action','revision','fingerprint','control_sha256','control_commit','acceptance_id') if key in draft %}<input type="hidden" name="{{ key }}" value="{{ draft[key] }}">{% endfor %}
+<p>Operación: {{ draft.action }} · CONTROL <code>{{ draft.control_sha256 or 'consulta' }}</code> · revisión {{ draft.revision }}.</p>
+{% if draft.action == 'reconcile_initial_pin' %}
+<label>SHA256 anterior ya registrado <input name="previous_reader_sha256" value="{{ draft.get('previous_reader_sha256','') }}" required pattern="[a-f0-9]{64}"></label>
+<label><input type="checkbox" name="confirm_initial_pin" value="yes" required> Confirmo sólo la conciliación inicial del mismo lector verificado, sin ejecutar ni habilitar.</label>
+{% endif %}
+{% if draft.action == 'finish' %}
+{% for key,label in [('receipt_sha256','SHA256 del recibo auténtico'),('receipt_file','Ruta absoluta local del recibo'),('receipt_commit','Commit completo del recibo publicado'),('receipt_path','Ruta del recibo en ese commit')] %}
+<label>{{ label }} <input name="{{ key }}" value="{{ draft.get(key,'') }}"></label>
+{% endfor %}
+<label><input type="checkbox" name="whole_assignment_completed" value="yes" {% if draft.get('whole_assignment_completed')=='yes' %}checked{% endif %} required> Declaro completado TODO este CONTROL, no sólo un ACTION o hito.</label>
+{% endif %}
+<p>Una revisión obsoleta seguirá rechazada; no se sustituye silenciosamente por la actual. Si hubo una operación incierta, consultar primero su MISMO registro.</p>
+<button>Volver a comprobar este borrador, sin cambiar su identidad</button>
+</form>
+{% endblock %}

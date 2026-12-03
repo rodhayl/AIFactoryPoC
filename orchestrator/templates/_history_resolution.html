@@ -1,0 +1,17 @@
+{% if resolution %}
+<section class="history-resolution {{ 'history-resolved' if resolution.resolved else 'history-pending' }}"{% if job.primary_job_id is not defined %} id="history-resolution"{% endif %} aria-label="Resolución posterior del fallo">
+<h3>{{ resolution.label }}</h3>
+<p>{{ resolution.next_step }}</p>
+{% if resolution.record %}
+<p>{{ resolution.record.summary }}</p>
+<details><summary>Qué se resolvió, pruebas y pendientes</summary>
+<p><strong>Alcance resuelto:</strong> {{ resolution.record.resolved_scope }}</p>
+{% if resolution.record.remaining %}<h4>Sigue pendiente</h4><ul>{% for pending in resolution.record.remaining %}<li>{{ pending }}</li>{% endfor %}</ul>{% endif %}
+{% if resolution.successors %}<p><strong>Trabajos posteriores vinculados:</strong>{% for successor in resolution.successors %} <a href="{{ successor.href }}">{{ successor.job_id }}</a>{% if not loop.last %},{% endif %}{% endfor %}.</p>{% endif %}
+<ul>{% for proof in resolution.record.evidence %}<li><a href="{{ proof.url }}" rel="noreferrer">{{ proof.label }}</a><small>SHA256 del documento comprobado: <code>{{ proof.sha256 }}</code></small></li>{% endfor %}</ul>
+<p class="hint">Anotación de {{ resolution.by }} · {{ resolution.at|ts }}. Historial: {{ resolution.history_count }} anotación(es).</p>
+</details>
+{% elif resolution.state == 'stale' %}<p>La anotación original permanece guardada para su conciliación. No se presenta como una resolución vigente.</p>{% endif %}
+<p class="hint">El estado técnico original sigue siendo fallido. Esta anotación no modifica su recibo, no acepta la entrega ni desbloquea dependencias.</p>
+</section>
+{% endif %}

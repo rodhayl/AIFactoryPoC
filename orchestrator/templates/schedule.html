@@ -1,0 +1,69 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block title %}{{ s.id }} · AIOrchestrator{% endblock %}
+{% block content %}
+{% call components.page_heading(rev.title, s.id, 'PROGRAMACIÓN') %}{{ components.badge(SCHED_STATE_ES.get(s.state,s.state),state=s.state) }}{% endcall %}
+<p><a href="/schedules">← Programaciones</a></p>
+{% if not workflow %}{% call components.panel('Siguiente paso') %}<p>{% if s.state == 'finished' %}No quedan disparos previstos. Consulta el historial; el horario finalizado no demuestra que haya una entrega aceptada.{% elif s.state == 'paused' %}La programación está desactivada.{% if s.next_fire_utc is not none and not upcoming %} No quedan fechas futuras en este horario; revísalo o edítalo antes de reanudarla.{% else %} Revisa el horario y usa sus controles si quieres reanudarla.{% endif %}{% else %}La programación está activa. Consulta las fechas registradas y el historial; no garantizan la hora de envío al agente.{% endif %}</p><a href="#schedule-controls">Ver horario y controles</a>{% endcall %}{% endif %}
+{% if workflow %}{{ components.workflow(workflow) }}<p class="hint">Ejecución de esta programación seleccionada por su actividad; no representa todas las ocurrencias. El horario y las evaluaciones tienen estados independientes.</p>{% endif %}
+{% if dup %}<p class="badge warn">Envío repetido detectado: es la misma programación, no se ha creado otra.</p>{% endif %}
+{% call components.panel(id='schedule-controls', attrs={'data-saved-sid':s.id,'data-saved-key':s.create_key or '', 'data-saved-revision':task.revision ~ '.' ~ s.revision}) %}
+  
+  {% call components.table('Datos de la programación') %}
+    <tr><th>Horario</th><td>{{ describe }} <small>(versión {{ s.revision }})</small></td></tr>
+    <tr><th>Zona horaria</th><td>{{ spec.tz }} · tolerancia {{ spec.grace_s // 60 }} min{% if spec.end_utc %} · fin {{ local_label(spec.end_utc, spec.tz) }}{% endif %}</td></tr>
+    <tr><th>{% if s.next_fire_utc is not none and s.next_fire_utc <= observed_at %}Fecha pendiente registrada{% elif s.state == "paused" %}Fecha guardada (programación pausada){% else %}Próximo disparo previsto{% endif %}</th><td>{% if s.next_fire_utc is not none %}{{ local_label(s.next_fire_utc, spec.tz) }} <small>({{ s.next_fire_utc|ts }} hora del servidor)</small>{% if s.next_fire_utc <= observed_at %} {% call components.badge(tone="warn") %}fecha pasada o ya alcanzada{% endcall %}<p class="hint">Es la fecha pendiente guardada; no es una próxima ejecución futura. El reloj resuelve las fechas pendientes según la tolerancia del horario, sin que esta vista las omita o ejecute.</p>{% endif %}{% if s.state == "paused" %} {% call components.badge(tone="warn") %}no se ejecutará mientras esté pausada{% endcall %}{% endif %}{% else %}—{% endif %}</td></tr>
+    <tr><th>Tarea</th><td><a href="/tasks/{{ task.id }}">{{ task.id }}</a> versión {{ task.revision }} · objetivo: {{ rev.objective }}</td></tr>
+    <tr><th>Proyecto / agente</th><td>{{ project.label }} / {{ agent.label if agent else rev.agent_id }}</td></tr>
+    <tr><th>Destino</th><td>{% if target.mode == "control" %}Publicación en CONTROL Git; recepción y ejecución no verificadas{% elif target.mode == "pinned" %}Conversación fijada <code>{{ target.herdr_name }}</code> · terminal <code>{{ target.terminal_id }}</code> · conversación <code>{{ target.conversation_id or "no disponible" }}</code>{% else %}Agente gestionado <code>{{ agent.herdr_name(project.id) if agent else "" }}</code>{% endif %}</td></tr>
+    <tr><th>Prioridad / dependencias</th><td>{{ rev.priority }} / {{ (rev.depends_on_json|fromjson)|join(", ") or "—" }}</td></tr>
+  {% endcall %}
+  <div class="row">
+    {% for action, label, show in [("pause","Pausar / desactivar", s.state == "active"), ("resume","Reanudar", s.state == "paused"), ("skip","Omitir la próxima", s.next_fire_utc and s.state in ("active","paused"))] if show %}
+    <form method="post" action="/schedules/{{ s.id }}/action/{{ action }}">{{ components.csrf_field() }}<button type="submit" class="{{ 'secondary' if action != 'resume' else '' }}">{{ label }}</button></form>
+    {% endfor %}
+    <a href="/schedules/{{ s.id }}/edit">Editar</a>
+    <a href="/schedules/{{ s.id }}/clone">Clonar</a>
+  </div>
+  <p class="hint">Pausar evita nuevas repeticiones; no cancela las que ya están en cola ni detiene las enviadas. Editar tampoco interrumpe lo ya enviado.</p>
+  {% if upcoming %}<p class="hint">Fechas futuras del horario (vista previa): {% for u in upcoming %}{{ u.local }}{% if not u.exists %} (hora inexistente; se omitirá){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}. No garantizan la hora de envío{% if s.state == "paused" %} y no se generarán mientras la programación siga pausada{% endif %}.</p>{% elif s.next_fire_utc is not none %}<p class="hint">No quedan fechas futuras en este horario.</p>{% endif %}
+{% endcall %}
+
+{% call components.panel() %}
+  <h2>Ejecuciones previstas y generadas</h2>
+  {% if occurrences %}
+  {% call components.table('Ocurrencias y ejecuciones') %}
+    <tr><th>Previsto</th><th>Ocurrencia</th><th>Ejecución</th><th>Intentos</th><th>Resultado</th><th></th></tr>
+    {% for o in occurrences %}{% set res = o.result %}
+    <tr>
+      <td>{{ o.local_label }}<br><small>rev. tarea {{ o.task_revision }} · horario {{ o.schedule_revision }}</small></td>
+      <td>{{ OCC_STATUS_ES.get(o.status, o.status) }}{% if o.coalesced %}<br><small>+{{ o.coalesced }} disparo(s) consolidados</small>{% endif %}{% if o.reason %}<br><small>{{ o.reason }}</small>{% endif %}</td>
+      <td>{% if o.job_id %}<a href="/jobs/{{ o.job_id }}">{{ o.job_id }}</a> {% call components.badge(state=o.job_status) %}{{ STATUS_ES.get(o.job_status, o.job_status) }}{% endcall %}<br><small>{{ o.blocked_reason or o.job_detail or "" }}</small>{% else %}—{% endif %}</td>
+      <td>{{ o.attempts if o.job_id else "" }}</td>
+      <td>{% if o.receipt_unknown %}Recibo no interpretable{% elif res %}{% if res.ok %}{% call components.badge(tone="ok") %}comprobación técnica superada{% endcall %}{% else %}{% call components.badge(tone="warn") %}comprobación técnica no superada{% endcall %}{% endif %}{% endif %}</td>
+      <td>{% if o.job_id and o.job_status in PRE_SEND and o.can_cancel %}
+        <form method="post" action="/occurrences/{{ o.id }}/cancel">{{ components.csrf_field() }}<button type="submit" class="secondary">Cancelar (no enviado)</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% else %}<p>Todavía no hay ocurrencias.</p>{% endif %}
+{% endcall %}
+
+{% call components.panel() %}
+  <h2>Versiones</h2>
+  {% call components.table('Versiones de la tarea') %}
+    <tr><th>Tarea</th><th>Creada</th><th>Contenido</th></tr>
+    {% for r in revisions %}<tr><td>{{ r.revision }}</td><td>{{ r.created_by }} · {{ r.created_at|ts }}</td>
+      <td><strong>{{ r.title }}</strong> · {{ r.agent_id }} · prioridad {{ r.priority }}<pre class="out">{{ r.instructions }}</pre></td></tr>{% endfor %}
+  {% endcall %}
+  {% call components.table('Versiones del horario') %}
+    <tr><th>Horario</th><th>Creado</th><th>Especificación</th></tr>
+    {% for r in srevisions %}<tr><td>{{ r.revision }}</td><td>{{ r.created_by }} · {{ r.created_at|ts }}</td><td><code>{{ r.spec_json }}</code></td></tr>{% endfor %}
+  {% endcall %}
+{% endcall %}
+
+{% call components.panel() %}
+  <h2>Historial</h2>
+  {% call components.table('Historial de la programación') %}{% for e in events %}<tr><td>{{ e.at|ts }}</td><td>{{ e.kind }}</td><td>{{ e.message }}</td></tr>{% endfor %}{% endcall %}
+{% endcall %}
+{% endblock %}

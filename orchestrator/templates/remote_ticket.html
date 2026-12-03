@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}{{ job.title }} · AIOrchestrator{% endblock %}
+{% block content %}
+{% set closure = job.closure %}
+{{ components.execution_top(job.title, job.identity.project_id, project_label, agent_label, ticket.state,
+    ticket.observed_at, ticket.action, '', ticket.acceptance or '') }}
+{% if job.result and job.result.execution_thread_id %}
+<p>Sesión seleccionada de Codex · <code>{{ job.result.execution_thread_id }}</code></p>
+{% endif %}
+{% if job.result and job.result.session_diagnostic %}
+<p>{{ job.result.session_diagnostic }}</p>
+{% endif %}
+<p><a href="/machines/{{ machine.id|urlencode }}/jobs#job-{{ job.id|urlencode }}">Ver trabajos de {{ machine.label }}</a>
+{% if job.identity.task_id %} · <a href="/tasks/{{ job.identity.task_id|urlencode }}">Ver tarea y ejecuciones</a>{% endif %}</p>
+{% if job.may_supervise %}<form method="post" action="/machines/{{machine.id|urlencode}}/jobs/{{job.primary_job_id|urlencode}}/supervise">{{components.csrf_field()}}<input type="hidden" name="project" value="{{job.identity.project_id}}"><button class="secondary">Seguir este intento con Gemma</button><span class="hint">Usa el envío existente. Tras un retorno comprobable permite una continuación para lo pendiente.</span></form>{% endif %}
+{% if job.supervision %}<p><a href="/goals/{{job.supervision.goal|urlencode}}#goal-item-{{job.supervision.name|urlencode}}">Ver seguimiento, pruebas y próximo paso del supervisor</a></p>{% endif %}
+<nav class="section-jumps" aria-label="Contenido de la ejecución"><a href="#ticket-result">Informe y aceptación</a>
+{% if job.primary_job_id and closure and closure.integrity and closure.receipt %}<a href="/jobs/{{job.primary_job_id|urlencode}}/reviews">Revisar la entrega por criterio</a>{% endif %}
+<a href="#request">Lo que se pidió</a> <a href="#ticket-update">Estado y retorno</a></nav>
+{% if errors %}{% call components.notice('alert') %}<ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+{% if job.clarification_view %}<section class="card" id="ticket-question">{% include '_clarification.html' %}</section>{% endif %}
+{% if ticket.action.href != '#ticket-update' %}
+{% call components.panel('Informe del agente') %}{% include '_remote_ticket_result.html' %}{% endcall %}
+{% endif %}
+{% include '_remote_ticket_content.html' %}
+{% if ticket.action.href == '#ticket-update' %}
+{% call components.panel('Informe del agente') %}{% include '_remote_ticket_result.html' %}{% endcall %}
+{% endif %}
+{% if diagnosis %}{% include '_status_diagnosis.html' %}{% endif %}
+{% endblock %}

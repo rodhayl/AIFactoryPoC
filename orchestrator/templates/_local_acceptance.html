@@ -1,0 +1,39 @@
+{% import '_components.html' as components with context %}
+{% if acceptance and acceptance.required %}
+{% call components.panel(id='local-acceptance') %}
+<span class="source-label">Decisión de una persona</span><h2>Tu decisión sobre la entrega</h2>
+<p data-acceptance-state="{{ acceptance.state }}">{{ acceptance.label }}</p>
+<p class="hint">Comprueba los criterios antes de aceptar. El éxito técnico y la opinión de Jev no deciden por ti. Si cambia la evidencia, la aceptación deja de habilitar dependencias.</p>
+{% if acceptance.current %}<p>Última decisión: {{ acceptance.current.decided_by }} · {{ acceptance.current.decided_at|ts }}. {{ acceptance.current.note }}</p>{% endif %}
+{% if acceptance.fingerprint and not metadata_unknown %}
+<details class="explainer"><summary>Referencia exacta de la evidencia</summary><code>{{ acceptance.fingerprint }}</code></details>
+<details class="decision-options"><summary>Registrar mi decisión</summary>
+{% if acceptance.can_accept and acceptance.state != 'accepted' %}
+<form method="post" action="/jobs/{{ job.id }}/acceptance" class="stack">
+{{ components.csrf_field() }}
+<input type="hidden" name="decision_id" value="{{ acceptance_key }}_accept">
+<input type="hidden" name="fingerprint" value="{{ acceptance.fingerprint }}">
+<input type="hidden" name="expected_sequence" value="{{ acceptance.sequence }}">
+<input type="hidden" name="choice" value="accepted">
+<fieldset class="stack"><legend>He comprobado cada criterio contra su evidencia</legend>
+{% for criterion in acceptance.criteria %}{% call components.field("") %}<span><input type="checkbox" name="checked_criteria" value="{{ loop.index }}" required> {{ criterion }}</span>{% endcall %}{% endfor %}
+</fieldset>
+{% call components.field("Qué comprobaste y dónde encontrar la evidencia (sin secretos)") %}<textarea name="note" maxlength="2000" required></textarea>{% endcall %}
+<button type="submit">Aceptar esta entrega y habilitar sus dependencias</button>
+</form>
+{% endif %}
+<form method="post" action="/jobs/{{ job.id }}/acceptance" class="stack">
+{{ components.csrf_field() }}
+<input type="hidden" name="decision_id" value="{{ acceptance_key }}_reject">
+<input type="hidden" name="fingerprint" value="{{ acceptance.fingerprint }}">
+<input type="hidden" name="expected_sequence" value="{{ acceptance.sequence }}">
+<input type="hidden" name="choice" value="{{ 'revoked' if acceptance.current and acceptance.current.choice == 'accepted' else 'rejected' }}">
+{% call components.field("Motivo o corrección necesaria (sin secretos)") %}<textarea name="note" maxlength="2000" required></textarea>{% endcall %}
+<button type="submit" class="secondary">{{ 'Retirar aceptación' if acceptance.current and acceptance.current.choice == 'accepted' else 'No aceptar esta entrega' }}</button>
+</form>
+<p class="hint">Rechazar o retirar no reenvía trabajos, no cancela efectos ya iniciados ni cambia el resultado técnico. Impide nuevas dependencias hasta una aceptación vigente.</p>
+</details>
+{% endif %}
+{% if acceptance.history %}<details><summary>Historial de decisiones conservado</summary><ul>{% for item in acceptance.history %}<li>{{ item.decided_at|ts }} · {{ item.decided_by }} · {{ item.choice }} · {{ item.note }} · <code>{{ item.evidence_sha256 }}</code></li>{% endfor %}</ul></details>{% endif %}
+{% endcall %}
+{% endif %}

@@ -1,0 +1,21 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block title %}{{ s.id }} · Horario no interpretable{% endblock %}
+{% block content %}
+{{ components.page_heading(rev.title, s.id, 'PROGRAMACIÓN · REVISAR DATOS') }}
+<p><a href="/schedules">← Programaciones</a></p>
+{% call components.panel(tone='alert') %}
+<h2>Horario no interpretable</h2>
+<p>La especificación guardada no puede interpretarse con seguridad. No se ha reparado, omitido ni ejecutado nada desde esta vista.</p>
+<p>Los datos, versiones, ocurrencias y trabajos se conservan. Revisa el registro con el responsable de mantenimiento; no se sustituye por un horario o una zona por defecto.</p>
+<p>Estado registrado: {{ SCHED_STATE_ES.get(s.state,s.state) }}. Este estado no acredita un próximo disparo válido. Tarea: <a href="/tasks/{{ s.task_id }}">{{ s.task_id }}</a>.</p>
+{% if s.state == 'active' %}<form method="post" action="/schedules/{{ s.id }}/action/pause">{{ components.csrf_field() }}<button type="submit">Pausar / desactivar</button></form><p class="hint">La pausa existente evita nuevas repeticiones, pero no repara los datos ni cancela trabajos ya en cola o enviados.</p>{% endif %}
+{% endcall %}
+{% call components.panel('Ocurrencias conservadas') %}
+{% if occurrences %}{% call components.table('Ocurrencias conservadas') %}<tr><th>Ocurrencia</th><th>Estado registrado</th><th>Trabajo vinculado</th></tr>{% for o in occurrences %}<tr><td>{{ o.id }}</td><td>{{ OCC_STATUS_ES.get(o.status,o.status) }}</td><td>{% if o.job_id %}<a href="/jobs/{{ o.job_id }}">{{ o.job_id }}</a>{% else %}—{% endif %}</td></tr>{% endfor %}{% endcall %}{% else %}<p>No hay ocurrencias registradas.</p>{% endif %}
+{% endcall %}
+{% call components.panel('Historial conservado') %}
+<p class="hint">Se muestran fechas y tipos de evento, no contenido JSON ni mensajes técnicos del registro dañado.</p>
+{% call components.table('Historial de la programación') %}<tr><th>Fecha</th><th>Tipo registrado</th></tr>{% for e in notices %}<tr><td>{{ e.at|ts }}</td><td>{{ e.kind }}</td></tr>{% endfor %}{% endcall %}
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,83 @@
+{# Shared presentation primitives. Callers keep domain rules and native form controls. #}
+{% macro page_heading(title, description='', eyebrow='') -%}
+<div class="page-heading" data-component="page-heading">
+  <div>{% if eyebrow %}<p class="eyebrow">{{ eyebrow }}</p>{% endif %}<h1>{{ title }}</h1>{% if description %}<p>{{ description }}</p>{% endif %}</div>
+  {% if caller is defined %}{{ caller() }}{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro panel(title='', tone='', id='', attrs=none) -%}
+<section class="card{% if tone %} {{ tone }}{% endif %}" data-component="panel"{% if id %} id="{{ id }}"{% endif %}{{ (attrs or {})|xmlattr }}>
+  {% if title %}<h2>{{ title }}</h2>{% endif %}
+  {{ caller() }}
+</section>
+{%- endmacro %}
+
+{% macro table(label='Tabla de datos') -%}
+<div class="table-scroll" role="region" aria-label="{{ label }}" tabindex="0" data-component="table"><table>{{ caller() }}</table></div>
+{%- endmacro %}
+
+{% macro field(label='', class_name='') -%}
+<label{% if class_name %} class="{{ class_name }}"{% endif %} data-component="field">{{ label }}{{ caller() }}</label>
+{%- endmacro %}
+
+{% macro csrf_field() -%}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{%- endmacro %}
+
+{% macro badge(text='', tone='', state='') -%}
+<span class="badge{% if tone %} {{ tone }}{% endif %}{% if state %} st-{{ state }}{% endif %}" data-component="badge">{% if caller is defined %}{{ caller() }}{% else %}{{ text }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro notice(role='status') -%}
+<div class="notice" role="{{ role }}" data-component="notice">{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro empty(title, description='', icon='', compact=false) -%}
+<div class="empty{% if compact %} small{% endif %}" data-component="empty">
+  {% if icon %}<span aria-hidden="true">{{ icon }}</span>{% endif %}<h3>{{ title }}</h3>
+  {% if description %}<p>{{ description }}</p>{% endif %}{% if caller is defined %}{{ caller() }}{% endif %}
+</div>
+{%- endmacro %}
+
+{# A read-only explanation, never an action or another state machine. #}
+{% macro state_next(state, next_step, href='', link_label='Abrir detalle') -%}
+<div data-component="state-next"><p><strong>Estado registrado:</strong> {{ state }}</p><p><strong>Siguiente paso:</strong> {{ next_step }}{% if href %} <a href="{{ href }}">{{ link_label }} →</a>{% endif %}</p></div>
+{%- endmacro %}
+
+
+{# Independent facts, not mandatory linear steps or an acceptance gate. #}
+{% macro execution_top(title, project_id, project_label, agent_label, state, observed_at, action, step='', acceptance='') -%}
+{{ page_heading(title, project_label ~ ' · ' ~ agent_label) }}
+<p><a href="/projects/{{ project_id|urlencode }}">Proyecto {{ project_label }}</a></p>
+{% call panel(id='ticket-summary', attrs={'data-execution-summary':''}) %}
+<div class="row"><strong>AIO registró</strong>{{ badge(state) }}<small>{{ 'Registro actualizado ' ~ (observed_at|ts) if observed_at else 'Sin fecha de observación confirmada' }}</small></div>
+{% if acceptance %}<p><strong>Decisión del operador</strong> · {{ acceptance }}</p>{% endif %}
+{% if step %}<p data-component="next-step">{{ step }}</p>{% endif %}
+{% if action %}<a class="button secondary" href="{{ action.href }}">{{ action.label }}</a>{% endif %}
+{% endcall %}
+{%- endmacro %}
+
+{% macro workflow(view, summary=true) -%}
+{% call panel(id='workflow', attrs={'data-component-workflow':'', 'data-job-id':view.job_id}) %}
+<div class="section-heading"><h2>Situación de este encargo</h2><a href="/jobs/{{ view.job_id }}#request">Ver lo que se pidió</a></div>
+{% if summary %}
+<div class="provenance-grid">
+<div class="provenance-fact"><span class="source-label">Estado registrado por AIO</span><strong>{{ view.phases[1].label }}: {{ view.phases[1].state }}</strong><p>No equivale a aceptar la entrega.</p><a href="{{ view.phases[1].href }}">Ver ejecución</a></div>
+<div class="provenance-fact"><span class="source-label">Informe del agente</span><strong>{{ view.phases[2].state }}</strong><p>Declaración y referencias del ejecutor.</p><a href="{{ view.phases[2].href }}">Leer resultado y pruebas declaradas</a></div>
+<div class="provenance-fact"><span class="source-label">Opinión de {{ view.review.provider if view.review.review else 'un modelo' }} · opcional</span><strong>{{ view.review.label }}</strong><p>No prueba archivos ni decide por ti.</p><a href="{{ view.review.href }}">{{ 'Ver valoración' if view.review.review else 'Preparar valoración' }}</a></div>
+</div>
+{% endif %}
+{% for warning in view.alerts %}<p class="danger-note" data-workflow-warning>{{ warning }}</p>{% endfor %}
+{% if summary %}
+<div class="next-step" data-component="next-step"><h2>Siguiente paso</h2><p>{{ view.next_step }}</p><div class="row"><a class="button" href="{{ view.action.href }}">{{ view.action.label }}</a>{% if view.review.review %}<a href="/jobs/{{ view.job_id }}/reviews#review-prepare">Pedir otra valoración</a>{% endif %}</div></div>
+{% endif %}
+<details class="explainer" id="workflow-facts-{{ view.job_id }}" data-remember-open data-reading-detail><summary>Ver todos los estados y su procedencia</summary>
+<p class="hint">Ejecución {{ view.job_id }} · versión de tarea {{ view.task_revision }}. Estados independientes, no pasos obligatorios.</p>
+<nav aria-label="Fases y estado de esta ejecución" class="phase-ribbon">{% for phase in view.phases %}<a class="phase-item" href="{{ phase.href }}" data-phase="{{ phase.key }}"><strong>{{ phase.label }}</strong>{{ badge(phase.state, tone=phase.tone) }}</a>{% endfor %}</nav>
+<p class="hint">La evaluación es manual y opcional. No acepta entregas ni cambia la cola. Una nueva valoración necesita evidencia o un perfil distintos; el mismo contenido se reutiliza.</p>
+{% if view.review.review %}<p class="hint">Evaluación de {{ view.review.provider }} · {{ view.review.review.created_at|ts }} · {{ view.review.count }} registro(s). <a href="/jobs/{{ view.job_id }}/reviews#review-history">Ver historial de evaluaciones</a></p>{% endif %}
+{% if view.review.simulation %}<p class="hint">Hay una simulación local separada. No sustituye una evaluación real de Jev u otro proveedor.</p>{% endif %}
+</details>
+{% endcall %}
+{%- endmacro %}

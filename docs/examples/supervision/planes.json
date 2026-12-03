@@ -1,0 +1,287 @@
+[
+  {
+    "id": "reservas",
+    "title": "Conciliar reservas de un albergue",
+    "scope": "Se registraron 19 habitaciones dobles y 4 individuales. El contrato exige 42 plazas, como número entero.",
+    "folder": "validacion-criterios/reservas",
+    "plan": [
+      {
+        "id": "T1",
+        "title": "Analizar las fuentes",
+        "instructions": "Se registraron 19 habitaciones dobles y 4 individuales. El contrato exige 42 plazas, como número entero. Explica un riesgo concreto y qué dato permite distinguirlo en el resumen de tu recibo.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: identifica el riesgo concreto y el dato para contrastarlo."
+          }
+        ],
+        "after": []
+      },
+      {
+        "id": "T2",
+        "title": "Entregar y contrastar el artefacto",
+        "instructions": "Se registraron 19 habitaciones dobles y 4 individuales. El contrato exige 42 plazas, como número entero. Genera validacion-criterios/reservas/capacidad.json en la carpeta aprobada. Comprueba el criterio antes de devolver el informe.",
+        "criteria": [
+          {
+            "kind": "artifact_json",
+            "path": "validacion-criterios/reservas/capacidad.json",
+            "text": "{\"field\":\"plazas\",\"equals\":42}",
+            "label": "Las plazas calculadas son exactamente 42."
+          },
+          {
+            "kind": "recipient_receipt",
+            "label": "Consta el retorno terminal de este ejecutor para este intento."
+          }
+        ],
+        "after": [
+          "T1"
+        ]
+      },
+      {
+        "id": "T3",
+        "title": "Recomendar la decisión",
+        "instructions": "Se registraron 19 habitaciones dobles y 4 individuales. El contrato exige 42 plazas, como número entero. Explica en el resumen del recibo la decisión, una limitación y el siguiente paso si cambia la evidencia.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: justifica la decisión y concreta una limitación y el siguiente paso."
+          }
+        ],
+        "after": [
+          "T1",
+          "T2"
+        ]
+      }
+    ],
+    "initial": "{\"plazas\":41}",
+    "corrected": "{\"plazas\":42}"
+  },
+  {
+    "id": "catalogo",
+    "title": "Unificar dos catálogos sin perder referencias",
+    "scope": "Hay registros A y B de dos catálogos. Conserva una fila por identificador; una repetición distorsiona el recuento.",
+    "folder": "validacion-criterios/catalogo",
+    "plan": [
+      {
+        "id": "T1",
+        "title": "Analizar las fuentes",
+        "instructions": "Hay registros A y B de dos catálogos. Conserva una fila por identificador; una repetición distorsiona el recuento. Explica un riesgo concreto y qué dato permite distinguirlo en el resumen de tu recibo.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: identifica el riesgo concreto y el dato para contrastarlo."
+          }
+        ],
+        "after": []
+      },
+      {
+        "id": "T2",
+        "title": "Entregar y contrastar el artefacto",
+        "instructions": "Hay registros A y B de dos catálogos. Conserva una fila por identificador; una repetición distorsiona el recuento. Genera validacion-criterios/catalogo/catalogo.json en la carpeta aprobada. Comprueba el criterio antes de devolver el informe.",
+        "criteria": [
+          {
+            "kind": "artifact_test",
+            "path": "validacion-criterios/catalogo/catalogo.json",
+            "text": "json_unique_ids",
+            "label": "El catálogo no está vacío y sus identificadores son únicos."
+          },
+          {
+            "kind": "recipient_receipt",
+            "label": "Consta el retorno terminal de este ejecutor para este intento."
+          }
+        ],
+        "after": [
+          "T1"
+        ]
+      },
+      {
+        "id": "T3",
+        "title": "Recomendar la decisión",
+        "instructions": "Hay registros A y B de dos catálogos. Conserva una fila por identificador; una repetición distorsiona el recuento. Explica en el resumen del recibo la decisión, una limitación y el siguiente paso si cambia la evidencia.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: justifica la decisión y concreta una limitación y el siguiente paso."
+          }
+        ],
+        "after": [
+          "T1",
+          "T2"
+        ]
+      }
+    ],
+    "initial": "[{\"id\":\"A\"},{\"id\":\"A\"}]",
+    "corrected": "[{\"id\":\"A\"},{\"id\":\"B\"}]"
+  },
+  {
+    "id": "liquidacion",
+    "title": "Conciliar un lote de apuntes de demostración",
+    "scope": "Dos apuntes ficticios reparten 1,10 entre 0,40 y 0,70. La suma del debe y del haber tiene que coincidir al céntimo.",
+    "folder": "validacion-criterios/liquidacion",
+    "plan": [
+      {
+        "id": "T1",
+        "title": "Analizar las fuentes",
+        "instructions": "Dos apuntes ficticios reparten 1,10 entre 0,40 y 0,70. La suma del debe y del haber tiene que coincidir al céntimo. Explica un riesgo concreto y qué dato permite distinguirlo en el resumen de tu recibo.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: identifica el riesgo concreto y el dato para contrastarlo."
+          }
+        ],
+        "after": []
+      },
+      {
+        "id": "T2",
+        "title": "Entregar y contrastar el artefacto",
+        "instructions": "Dos apuntes ficticios reparten 1,10 entre 0,40 y 0,70. La suma del debe y del haber tiene que coincidir al céntimo. Genera validacion-criterios/liquidacion/lote.csv en la carpeta aprobada. Comprueba el criterio antes de devolver el informe.",
+        "criteria": [
+          {
+            "kind": "artifact_test",
+            "path": "validacion-criterios/liquidacion/lote.csv",
+            "text": "csv_balanced",
+            "label": "El lote debe,haber cuadra al céntimo."
+          },
+          {
+            "kind": "recipient_receipt",
+            "label": "Consta el retorno terminal de este ejecutor para este intento."
+          }
+        ],
+        "after": [
+          "T1"
+        ]
+      },
+      {
+        "id": "T3",
+        "title": "Recomendar la decisión",
+        "instructions": "Dos apuntes ficticios reparten 1,10 entre 0,40 y 0,70. La suma del debe y del haber tiene que coincidir al céntimo. Explica en el resumen del recibo la decisión, una limitación y el siguiente paso si cambia la evidencia.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: justifica la decisión y concreta una limitación y el siguiente paso."
+          }
+        ],
+        "after": [
+          "T1",
+          "T2"
+        ]
+      }
+    ],
+    "initial": "debe,haber\n1.10,0.40\n0,0.69\n",
+    "corrected": "debe,haber\n1.10,0.40\n0,0.70\n"
+  },
+  {
+    "id": "distribucion",
+    "title": "Verificar una entrega reproducible",
+    "scope": "El artefacto acordado consta de tres bytes ASCII abc, sin salto de línea. El retorno del ejecutor y los bytes recibidos son comprobaciones diferentes.",
+    "folder": "validacion-criterios/distribucion",
+    "plan": [
+      {
+        "id": "T1",
+        "title": "Analizar las fuentes",
+        "instructions": "El artefacto acordado consta de tres bytes ASCII abc, sin salto de línea. El retorno del ejecutor y los bytes recibidos son comprobaciones diferentes. Explica un riesgo concreto y qué dato permite distinguirlo en el resumen de tu recibo.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: identifica el riesgo concreto y el dato para contrastarlo."
+          }
+        ],
+        "after": []
+      },
+      {
+        "id": "T2",
+        "title": "Entregar y contrastar el artefacto",
+        "instructions": "El artefacto acordado consta de tres bytes ASCII abc, sin salto de línea. El retorno del ejecutor y los bytes recibidos son comprobaciones diferentes. Genera validacion-criterios/distribucion/entrega.txt en la carpeta aprobada. Comprueba el criterio antes de devolver el informe.",
+        "criteria": [
+          {
+            "kind": "artifact_sha256",
+            "path": "validacion-criterios/distribucion/entrega.txt",
+            "text": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "label": "La entrega coincide byte a byte con la huella aprobada."
+          },
+          {
+            "kind": "recipient_receipt",
+            "label": "Consta el retorno terminal de este ejecutor para este intento."
+          }
+        ],
+        "after": [
+          "T1"
+        ]
+      },
+      {
+        "id": "T3",
+        "title": "Recomendar la decisión",
+        "instructions": "El artefacto acordado consta de tres bytes ASCII abc, sin salto de línea. El retorno del ejecutor y los bytes recibidos son comprobaciones diferentes. Explica en el resumen del recibo la decisión, una limitación y el siguiente paso si cambia la evidencia.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: justifica la decisión y concreta una limitación y el siguiente paso."
+          }
+        ],
+        "after": [
+          "T1",
+          "T2"
+        ]
+      }
+    ],
+    "initial": "abc\n",
+    "corrected": "abc"
+  },
+  {
+    "id": "incidencia",
+    "title": "Diagnosticar una incidencia con evidencia tardía",
+    "scope": "El cliente recibió el aviso, pero no se conoce todavía el resultado de ejecución. Registra en el diagnóstico la ausencia de prueba de ejecución; un acuse por sí solo no prueba que terminó.",
+    "folder": "validacion-criterios/incidencia",
+    "plan": [
+      {
+        "id": "T1",
+        "title": "Analizar las fuentes",
+        "instructions": "El cliente recibió el aviso, pero no se conoce todavía el resultado de ejecución. Registra en el diagnóstico la ausencia de prueba de ejecución; un acuse por sí solo no prueba que terminó. Explica un riesgo concreto y qué dato permite distinguirlo en el resumen de tu recibo.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: identifica el riesgo concreto y el dato para contrastarlo."
+          }
+        ],
+        "after": []
+      },
+      {
+        "id": "T2",
+        "title": "Entregar y contrastar el artefacto",
+        "instructions": "El cliente recibió el aviso, pero no se conoce todavía el resultado de ejecución. Registra en el diagnóstico la ausencia de prueba de ejecución; un acuse por sí solo no prueba que terminó. Genera validacion-criterios/incidencia/diagnostico.json en la carpeta aprobada. Comprueba el criterio antes de devolver el informe.",
+        "criteria": [
+          {
+            "kind": "artifact_json",
+            "path": "validacion-criterios/incidencia/diagnostico.json",
+            "text": "{\"field\":\"ejecucion_verificada\",\"equals\":false}",
+            "label": "El diagnóstico distingue la recepción de la ejecución verificada."
+          },
+          {
+            "kind": "recipient_receipt",
+            "label": "Consta el retorno terminal de este ejecutor para este intento."
+          }
+        ],
+        "after": [
+          "T1"
+        ]
+      },
+      {
+        "id": "T3",
+        "title": "Recomendar la decisión",
+        "instructions": "El cliente recibió el aviso, pero no se conoce todavía el resultado de ejecución. Registra en el diagnóstico la ausencia de prueba de ejecución; un acuse por sí solo no prueba que terminó. Explica en el resumen del recibo la decisión, una limitación y el siguiente paso si cambia la evidencia.",
+        "criteria": [
+          {
+            "kind": "answer",
+            "label": "Contenido de la respuesta: justifica la decisión y concreta una limitación y el siguiente paso."
+          }
+        ],
+        "after": [
+          "T1",
+          "T2"
+        ]
+      }
+    ],
+    "initial": "{\"ejecucion_verificada\":\"false\"}",
+    "corrected": "{\"ejecucion_verificada\":false}"
+  }
+]

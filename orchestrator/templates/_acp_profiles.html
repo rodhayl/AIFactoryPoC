@@ -1,0 +1,22 @@
+{% import '_components.html' as components with context %}
+{% if acp_profiles %}
+{% call components.panel('Perfiles ACP del proyecto', id='acp-profiles') %}
+{% call components.table('Perfiles ACP locales configurados') %}
+<thead><tr><th>Perfil</th><th>Proyecto</th><th>Estado</th><th>Comprobación</th></tr></thead>
+<tbody>
+{% for item in acp_profiles %}
+<tr data-acp-profile="{{ item.profile }}"{% if item.href %} data-external-destination="{{ item.id }}:{{ item.project_id }}:{{ item.agent_id }}"{% endif %}>
+<td><strong>{{ item.profile }}</strong><small>{{ item.provider }} (ACP)</small></td>
+<td>{{ item.project }}</td>
+<td>{{ 'Habilitado para encargos' if item.href else ('Sin sesión vinculada' if item.unbound else ('Pendiente de verificar o habilitar' if item.enabled else 'Despacho deshabilitado')) }}
+{% if item.check %}<p>{{ item.check.message }}<br><small>Última comprobación <time>{{ item.check.checked_at|ts }}</time></small></p>{% endif %}</td>
+<td>{% if item.href %}<a class="button" href="{{ item.href }}">Preparar encargo para {{ item.profile }}</a>
+{% elif item.unbound %}
+<form method="post" action="/agents/acp/{{ item.id|urlencode }}#acp-profiles">{{ components.csrf_field() }}<button type="submit">Comprobar {{ item.profile }}</button></form>
+{% elif item.enabled %}<a href="/machines/{{ item.id|urlencode }}">Verificar destino</a>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+{% endcall %}
+{% endcall %}
+{% endif %}

@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Bandeja de revisiones · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Opiniones de modelos', 'Valoraciones opcionales. No sustituyen las pruebas ni tu decisión.', 'TRABAJO') }}
+{% call components.notice() %}Consultar esta bandeja no llama a modelos ni cambia el trabajo. «Sin revisar» significa que no hay valoración para el origen y proveedor elegidos. Las dependencias mantienen su regla técnica y la aceptación humana cuando se exigió.{% endcall %}
+{% call components.panel('Buscar revisiones') %}<form method="get" action="/reviews" class="row">
+{% call components.field('Origen de la valoración') %}<select name="origin"><option value="model"{% if origin == 'model' %} selected{% endif %}>Modelo real</option><option value="simulation"{% if origin == 'simulation' %} selected{% endif %}>Simulación local</option></select>{% endcall %}
+{% call components.field('Proyecto') %}<select name="project"><option value="">Todos</option>{% for id, p in projects.items() %}<option value="{{ id }}"{% if filters.get('project') == id %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field('ID exacto de ejecución') %}<input name="job" value="{{ filters.get('job','') }}" maxlength="100">{% endcall %}
+{% call components.field('Estado técnico') %}<select name="technical"><option value="">Todos</option>{% for state in technical_states %}<option{% if filters.get('technical') == state %} selected{% endif %}>{{ state }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field('Estado de revisión') %}<select name="category"><option value="">Todos</option>{% for key, label in categories.items() %}<option value="{{ key }}"{% if filters.get('category') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endcall %}
+{% call components.field('Proveedor utilizado') %}<select name="provider"><option value="">Todos</option>{% for key,p in providers.items() %}<option value="{{ key }}"{% if filters.get('provider') == key %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>{% endcall %}<button type="submit">Filtrar sin evaluar</button><a href="/reviews">Limpiar</a>
+</form><p><a href="/review-profiles">Diagnóstico y configuración de proveedores</a></p>{% endcall %}
+{% call components.panel('Última revisión de simulación por ejecución' if origin == 'simulation' else 'Última revisión de modelo por ejecución') %}
+<p class="hint">Las simulaciones no acreditan calidad del modelo. La vigencia se comprueba contra el origen actual, sin revaluar su contenido. Un perfil editado no reescribe su historial. Las tareas sin ejecución todavía no tienen una entrega que revisar.</p>
+{% if items %}{% call components.table('Ejecuciones y revisiones separadas') %}<thead><tr><th>Ejecución</th><th>Estado técnico</th><th>Revisión seleccionada</th><th>Otro origen</th><th>Acción manual</th></tr></thead><tbody>
+{% for item in items %}{% set r=item.review %}<tr>
+<td><a href="/jobs/{{ item.job.id }}">{{ item.job.title }}</a><br>{{ item.job.project_id }} · {{ item.job.id }}<br>Tarea {{ item.job.task_id }}, versión {{ item.job.task_revision }}</td>
+<td>{{ components.badge(item.job.status, state=item.job.status) }}</td>
+<td><strong>{{ categories[item.category] }}</strong>{% if r %}<br>{{ 'SIMULACIÓN' if r.simulated else 'MODELO' }} · evaluación {{ r.state }}<br>{{ r.created_at|ts }} · perfil {{ r.profile_id }}, versión {{ r.profile_revision }}
+{% if item.progress %}<br>Resultado guardado: {{ progress_labels.get(item.progress,item.progress) }}{% endif %}
+<br><strong>{{ 'Vigencia: origen sin cambios' if item.freshness == 'current' else ('No usar como valoración vigente' if item.freshness == 'stale' else 'Vigencia no comprobada') }}</strong>
+{% if item.profile_changed %}<br>Perfil actual distinto; se conserva el modelo histórico.{% endif %}
+{% if r.result and r.result.audit %}<br>{{ r.result.audit.provider }} · {{ r.result.audit.effective_model or r.result.audit.requested_model }}{% endif %}{% endif %}</td>
+<td>{% if item.other.review %}{{ 'Modelo real' if origin == 'simulation' else 'Simulación' }}: {{ categories[item.other.category] }}<br>{{ item.other.review.created_at|ts }}{% else %}Sin {{ 'revisión real' if origin == 'simulation' else 'simulación' }}{% endif %}</td>
+<td><a href="/jobs/{{ item.job.id }}/reviews{% if r %}#review-{{ r.id }}{% endif %}">Abrir historial y preparar revisión</a></td></tr>{% endfor %}
+</tbody>{% endcall %}{% else %}{{ components.empty('No hay ejecuciones con estos filtros', 'No se ha llamado a ningún modelo.') }}{% endif %}
+<nav aria-label="Páginas de revisiones">{% if previous_url %}<a href="{{ previous_url }}">← Anterior</a>{% endif %} <span>Página {{ page }}</span> {% if next_url %}<a href="{{ next_url }}">Siguiente →</a>{% endif %}</nav>
+{% endcall %}
+{% endblock %}

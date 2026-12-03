@@ -1,0 +1,68 @@
+{% import '_components.html' as components with context %}
+{% extends "base.html" %}
+{% block content %}
+{{ components.page_heading(project.label, 'CONTROL · estado retenido', 'PROYECTOS') }}
+<p><a href="/settings/projects?project={{ project.id|urlencode }}">Ajustes del proyecto</a> · <a href="/inbox?project={{ project.id|urlencode }}">Mensajes y retornos del proyecto</a></p>
+<p><a href="/">← Volver</a> · <a href="/schedules/new">Programar encargo mediante CONTROL</a></p>
+<p class="hint">Publicación programada: {{ "canal habilitado" if project.control_delivery and project.control_delivery.enabled else "bloqueada: canal sin configurar o desactivado" }}. Esta vista sigue siendo de sólo lectura.</p>
+{% include '_delivery_cards.html' %}
+<span hidden data-delivery-history></span>
+{% if delivery_history %}<p><a href="{{ delivery_history }}">Historial de entregas CONTROL ({{ delivery_total }})</a> · <a href="/projects/{{ project.id|urlencode }}">Ficha del proyecto</a></p>{% endif %}
+{% with pager=delivery_pager %}{% include '_work_pager.html' %}{% endwith %}
+{% if control_cycle.configured %}{% include '_control_cycle.html' %}{% endif %}
+{% call components.panel('Seguimiento por encargo', id='control-jobs') %}
+<p>Publicación y observaciones retenidas de cada encargo AIO. No se atribuye el último FINISHED global a todos los trabajos; el detalle conserva la identidad y el recibo exactos. El resultado finito se observa por separado, aunque el CONTROL global siga pendiente.</p>
+{% if followed_jobs %}
+{% call components.table('Seguimiento CONTROL por encargo AIO') %}
+<thead><tr><th>Encargo y publicación</th><th>Resultado del encargo</th><th>CONTROL global</th><th>Propietario</th><th>Recibo</th><th>Actualización y fuente</th></tr></thead>
+<tbody>{% for item in followed_jobs %}{% set f = item.followup %}<tr data-control-job="{{ item.job.id }}" data-followup-state="{{ f.status }}" data-job-result-state="{{ item.job_result.status }}">
+<td><a href="/jobs/{{ item.job.id }}#result">{{ item.job.title }} · {{ item.job.id }}</a><br>{{ STATUS_ES.get(item.job.status, item.job.status) }}{% if f.publication %}<br><code>{{ f.publication.control_sha256 }}</code>{% endif %}</td>
+<td>{{ item.result_guidance.label }}<br>{{ item.job_result.reason }}{% if item.job_result.status == 'REPORTED_COMPLETE' and item.job_result.receipt %}<br><code>{{ item.job_result.receipt.sha256 }}</code>{% endif %}</td>
+<td>{{ item.guidance.label }}{% if f.stale %}<br>Observación obsoleta o no verificable{% endif %}<br>{{ f.reason }}</td>
+<td>{% if f.status in ('ACCEPTED_PENDING','FINISHED') and f.owner %}<code>{{ f.owner.executor_id }}</code><br><small>Aceptación del CONTROL global, no actividad actual ni aceptación de la entrega</small>{% else %}No verificado en la observación actual{% endif %}</td>
+<td>{% if f.status == 'FINISHED' and f.receipt %}<code>{{ f.receipt.sha256 }}</code><br>Cierre global, no resultado de este encargo{% else %}Sin cierre global verificable actual{% endif %}</td>
+<td>{{ f.last_observed_at|ts }}<br><code>{{ f.source.id if f.source else 'sin fuente fijada' }}</code></td>
+</tr>{% endfor %}</tbody>
+{% endcall %}
+{% else %}{{ components.empty('Sin encargos AIO CONTROL registrados.','El inventario del lector que sigue es contexto del proyecto, no evidencia de ausencia de trabajo externo.') }}{% endif %}
+<p class="hint">La sección por encargo lee sólo SQLite y configuración. El inventario del lector y la consulta independiente de Herdr que siguen conservan su comportamiento propio. Una declaración de cierre no acepta la entrega ni libera dependencias.</p>
+{% endcall %}
+{% call components.panel() %}
+  <p class="hint">Vista del lector existente para este proyecto. No consulta Git, no ejecuta el script, no acepta ni finaliza controles, no envía encargos y no crea otro backlog.</p>
+  {% call components.table('Fuente e integridad de CONTROL') %}
+    <tr><th>Fuente declarada</th><td>{{ state.source or "—" }}</td></tr>
+    <tr><th>Archivo configurado</th><td><code>{{ project.control_state or "—" }}</code></td></tr>
+    <tr><th>Integridad del estado</th><td>{% if state.ok %}{{ "sha256 coincide" if state.integrity else "NO coincide · UNKNOWN" }}{% else %}UNKNOWN · {{ state.error }}{% endif %}</td></tr>
+    <tr><th>Contrato</th><td>{{ "Estado del lector / 1" if state.compatible else "No verificado · UNKNOWN" }}</td></tr>
+  {% endcall %}
+  <p>Se muestra el estado retenido, no una comprobación en vivo. Un hash acredita integridad, no autoría ni la verdad del resultado.</p>
+  {% if not state.ok or not state.compatible or not state.integrity or state.counts.UNKNOWN %}
+  <p role="status">UNKNOWN: falta evidencia verificable. Pendiente de conciliar el estado y sus snapshots con el propietario en el backlog del proyecto. No volver a ejecutar por esta ausencia.</p>
+  {% endif %}
+{% endcall %}
+{% if state.ok %}
+{% call components.panel() %}
+  <h2>Controles registrados por el lector</h2>
+  <p>Observados: {{ state.counts.OBSERVED }} · Pendientes de cierre: {{ state.counts.ACCEPTED_PENDING }} · Con recibo final: {{ state.counts.FINISHED }} · Desconocidos: {{ state.counts.UNKNOWN }}</p>
+  {% if state.controls %}
+  {% call components.table('Controles registrados por el lector') %}
+    <thead><tr><th>Estado y evidencia</th><th>CONTROL / commit</th><th>Observado</th><th>Aceptación / propietario</th><th>Recibo retenido</th></tr></thead>
+    <tbody>{% for c in state.controls %}<tr data-control-state="{{ c.state }}">
+      <td><strong>{{ c.state }}</strong><br>{{ c.reason }}</td>
+      <td><code>{{ c.sha256 }}</code><br><small>Commit: <code>{{ c.commit or "—" }}</code></small></td>
+      <td>{{ c.observed_at or "—" }}</td>
+      <td><code>{{ c.acceptance_id or "—" }}</code><br>{{ c.executor_id or "—" }}<br><small>{{ c.accepted_at or "" }}</small></td>
+      <td>{% if c.completion %}<code>{{ c.completion.sha256 }}</code><br>{{ c.completion.source_kind }}<br>{{ c.completion.finished_at }}{% else %}Sin cierre verificado{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  {% endcall %}
+  {% else %}{{ components.empty('Sin registros en esta copia.','Esto no demuestra ausencia de trabajo fuera del lector ni que no se haya ejecutado.') }}{% endif %}
+{% endcall %}
+{% endif %}
+{% call components.panel() %}
+  <h2>Ejecuciones existentes en Herdr (no gestionadas)</h2>
+  <p>Esta consulta es independiente de CONTROL; un agente idle o done no acredita su finalización.</p>
+  {% if live %}{% call components.table('Ejecuciones existentes no gestionadas') %}<tr><th>Agente</th><th>Estado</th><th>Pane</th></tr>
+  {% for a in live %}<tr><td>{{ a.agent }}</td><td>{{ a.agent_status }}</td><td>{{ a.pane_id }}</td></tr>{% endfor %}{% endcall %}
+  {% else %}{{ components.empty('Ninguna detectada.','No se han encontrado ejecuciones existentes para este proyecto en esta consulta.') }}{% endif %}
+{% endcall %}
+{% endblock %}

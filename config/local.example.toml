@@ -1,0 +1,25 @@
+# Copy to config/local.toml and replace the three CHANGE_ME values.
+# Do not use the historical config/orchestrator.toml as a portable default.
+# This example grants no agent/project access and enables no bridge/provider.
+[server]
+host = "127.0.0.1"
+port = 8765
+public_origin = "https://CHANGE_ME.tailnet.ts.net:9443"
+allowed_hosts = ["CHANGE_ME.tailnet.ts.net:9443"]
+
+[auth]
+allowed_logins = ["CHANGE_ME@example.invalid"]
+
+[storage]
+data_dir = "var"
+
+[herdr]
+# Existing authorized Herdr installation; no Herdr or agent is installed here.
+bin = "herdr"
+# Set socket to your existing Herdr socket when adding authorized projects/agents.
+
+[review]
+allow_model_calls = false
+# Optional automatic ticket preparation with the configured local Gemma profile.
+# The dispatcher never waits. A ready note can travel with a local executor.
+prepare_tickets = false

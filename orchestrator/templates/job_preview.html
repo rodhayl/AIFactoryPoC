@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% import '_components.html' as components with context %}
+{% block title %}Revisar encargo · AIOrchestrator{% endblock %}
+{% block content %}
+{{ components.page_heading('Vista previa del encargo', '', 'NUEVO ENCARGO · VISTA PREVIA') }}
+{% call components.panel() %}
+<span class="source-label">Lo que has escrito</span><h2>{{ preview.title }}</h2>
+<div class="provenance-grid"><div class="provenance-fact"><span class="source-label">Proyecto</span><strong>{{ project.label }}</strong></div><div class="provenance-fact"><span class="source-label">Agente</span><strong>{{ agent.label }}</strong></div><div class="provenance-fact"><span class="source-label">Tu aceptación</span><strong>{{ 'Necesaria para liberar dependencias' if preview.acceptance_required else 'No exigida para liberar dependencias' }}</strong></div></div>
+<h3>Instrucciones que recibirá el agente</h3><div class="preserve-lines request-preview">{{ preview.instructions }}</div>
+<h3>Criterios de la entrega</h3><ol>{% for criterion in preview.criteria %}<li>{{ criterion }}</li>{% endfor %}</ol>
+<details class="explainer"><summary>Identificadores del destino</summary><p>Proyecto <code>{{ project.id }}</code> · agente <code>{{ agent.id }}</code> · destino Herdr (compatibilidad) <code>{{ agent.herdr_name(project.id) }}</code>.</p><p>El despachador volverá a comprobar permisos y disponibilidad antes del envío.</p></details>
+{% endcall %}
+{% call components.panel('Confirmar el envío a la cola') %}
+<p>Se enviará cuando la cola esté activa y el destino disponible.</p>
+<form method="post" action="/jobs" class="stack">
+{{ components.csrf_field() }}<input type="hidden" name="request_key" value="{{ request_key }}">
+{% for field in ['project','agent','title','instructions','criteria','acceptance_required'] %}<input type="hidden" name="{{ field }}" value="{{ f.get(field,'') }}">{% endfor %}
+<div class="row"><button type="submit">Añadir a la cola</button><button type="submit" formaction="/jobs/form" class="secondary">Volver a editar</button><a href="/tasks">Cancelar sin enviar</a></div>
+
+</form>{% endcall %}
+{% endblock %}

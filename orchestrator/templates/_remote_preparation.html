@@ -1,0 +1,16 @@
+{% import '_components.html' as components with context %}
+{% call components.panel('Preparar una release aislada', id='remote-release-preparation') %}
+<p>Preparar no es instalar ni activar. Se conserva el servicio y la versión actuales. El perfil autorizado fija el repositorio privado, el propietario, los directorios y los ejecutables existentes; aquí sólo eliges un commit exacto.</p>
+{% if admin_profile and 'prepare_release' in admin_profile.actions and admin_profile.release_config %}
+<p>El plan comprueba acceso Git, Python 3.12 y uv. Aplicarlo crea un checkout separado y su venv con <code>uv.lock</code>, sin descargar Python ni cambiar el entorno base, credenciales, SSH o Serve. Una máquina sin requisitos queda identificada como pendiente, no como instalada.</p>
+<form method="post" action="/machines/{{ machine.id|urlencode }}/maintenance/prepare" class="stack" data-release-preparation>
+{{ components.csrf_field() }}<input type="hidden" name="revision" value="{{ preparation_draft.revision }}"><input type="hidden" name="request_key" value="{{ preparation_draft.request_key or remote_request_key() }}"><input type="hidden" name="action" value="prepare_release">
+{% call components.field('Commit de AIOrchestrator que quieres preparar', 'SHA Git completo de 40 caracteres, no nombre de rama ni latest.') %}<input name="release_sha" value="{{ preparation_draft.release_sha }}" pattern="[0-9a-f]{40}" minlength="40" maxlength="40" required autocomplete="off">{% endcall %}
+{% call components.field() %}<input type="checkbox" name="confirm_ssh" value="yes" required> Comprobar sólo el plan en esta máquina mediante su SSH existente. No aplicar todavía.{% endcall %}
+<div class="row"><button type="submit">Comprobar requisitos y preparar plan</button><a href="/machines/{{ machine.id|urlencode }}#remote-release-preparation">Descartar selección sin aplicar</a></div>
+</form>
+<p class="hint">El plan y su recibo aparecen en el historial de mantenimiento. Confirma allí la preparación antes de crear archivos o instalar dependencias. Tras el estado «Preparada», una instalación o actualización del servicio es otra operación explícita.</p>
+{% else %}
+<p>Requisito pendiente: falta un perfil SSH autorizado con preparación de releases y su configuración local fija. No se ejecuta un instalador ni se amplían permisos para resolverlo. La consulta de agentes y los trabajos independientes siguen disponibles.</p>
+{% endif %}
+{% endcall %}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" viewBox="0 0 680 907" width="680" height="907" role="img" aria-labelledby="tit des">
+<title id="tit">What you’ll see in the test run</title><desc id="des">Reference for the test results: controlled exit 75, one retained dispatch, count 3 recovered, card two blocked until accepted, and Threshold reached with two total dispatches.</desc>
+<rect x="0" y="0" width="680" height="907" rx="0" fill="#F5F7F9"/>
+<rect x="24" y="23" width="632" height="190" rx="22" fill="#142B3A"/>
+<rect x="43" y="39" width="330" height="34" rx="7" fill="#FFF0D4"/>
+<text x="54" y="63" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" text-anchor="start">AMBER REFERENCE</text>
+<text x="47" y="113" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">What you’ll see</text>
+<text x="47" y="158" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="39" font-weight="700" text-anchor="start">in the test run</text>
+<text x="47" y="188" fill="#D6E4ED" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Illustration; not a screenshot</text>
+<rect x="36" y="239" width="608" height="112" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="278" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">AFTER THE FIRST RECEIPT</text>
+<text x="58" y="321" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">Exit 75 · one dispatch</text>
+<rect x="36" y="370" width="608" height="112" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="409" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">AFTER RESTARTING</text>
+<text x="58" y="452" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">Count 3 · one dispatch</text>
+<rect x="36" y="501" width="608" height="112" rx="15" fill="#FFF0D4" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="540" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">BEFORE ACCEPTANCE</text>
+<text x="58" y="583" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">Second card blocked</text>
+<rect x="36" y="632" width="608" height="112" rx="15" fill="#FFFFFF" stroke="#CCD7E0" stroke-width="2"/>
+<text x="58" y="671" fill="#8A4B0B" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">FINAL RESULT</text>
+<text x="58" y="714" fill="#142B3A" font-family="DejaVu Sans, sans-serif" font-size="27" font-weight="700" text-anchor="start">“Threshold reached” · 2 dispatches</text>
+<rect x="36" y="770" width="608" height="110" rx="15" fill="#E5F4F1"/>
+<text x="57" y="812" fill="#116967" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Local viewer: HTTP 200, same state as CLI.</text>
+<text x="57" y="846" fill="#116967" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Synthetic data and simulated transport.</text>
+</svg>

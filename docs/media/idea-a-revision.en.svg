@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="680" height="1128" viewBox="0 0 680 1128" role="img" aria-labelledby="titre descr"><title id="titre">From idea to review</title><desc id="descr">The original orchestrator starts with a goal, prepares an editable plan with tasks and dependencies, and uses an authorized executor to propose changes. The receipt and checks provide evidence for review. The PoC tests the mechanism only with synthetic data and simulated transport: it exits with 75, recovers count 3 with one dispatch, and reaches two after human acceptance. It generates no code. A local model and private review via Tailscale Serve are optional designs.</desc>
+<rect x="0" y="0" width="680" height="1128" rx="0" fill="#F1F5F7"/>
+<rect x="24" y="22" width="632" height="162" rx="24" fill="#122E3D"/>
+<rect x="43" y="39" width="592" height="32" rx="8" fill="#FFF0D6"/>
+<text x="54" y="62" fill="#81480C" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="700" text-anchor="start">CAPABILITIES OF THE ORIGINAL SYSTEM</text>
+<text x="43" y="123" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="38" font-weight="700" text-anchor="start">From idea to review</text>
+<text x="43" y="158" fill="#D6E8EE" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">A proposed change is not an accepted change.</text>
+<rect x="37" y="208" width="606" height="91" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="249" r="23" fill="#126E65"/>
+<text x="75" y="257" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">1</text>
+<text x="112" y="245" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Idea and scope</text>
+<text x="112" y="278" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">Set the goal and authorized repository.</text>
+<path d="M340 303v14m-7 -7 7 7 7 -7" fill="none" stroke="#126E65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="37" y="321" width="606" height="91" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="362" r="23" fill="#126E65"/>
+<text x="75" y="370" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">2</text>
+<text x="112" y="358" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Editable plan and approval</text>
+<text x="112" y="391" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">Order tasks and dependencies; approve the plan.</text>
+<path d="M340 416v14m-7 -7 7 7 7 -7" fill="none" stroke="#126E65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="37" y="434" width="606" height="123" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="475" r="23" fill="#126E65"/>
+<text x="75" y="483" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">3</text>
+<text x="112" y="471" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Authorized work</text>
+<text x="112" y="504" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">The executor prepares a proposed code change</text>
+<text x="112" y="534" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">with a diff you can review.</text>
+<path d="M340 561v14m-7 -7 7 7 7 -7" fill="none" stroke="#126E65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="37" y="578" width="606" height="123" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="619" r="23" fill="#126E65"/>
+<text x="75" y="627" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">4</text>
+<text x="112" y="615" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">A verifiable result</text>
+<text x="112" y="648" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">The receipt and checks leave the</text>
+<text x="112" y="678" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">change ready for review.</text>
+<rect x="37" y="723" width="606" height="202" rx="18" fill="#FFF0D6"/>
+<text x="56" y="762" fill="#81480C" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start">WHAT THE PoC TESTS</text>
+<text x="56" y="797" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Fixed plan, synthetic data, simulated transport.</text>
+<text x="56" y="828" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">No code generated. After exit 75, it recovers</text>
+<text x="56" y="859" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">count 3 with one dispatch. Human acceptance</text>
+<text x="56" y="890" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">unlocks the second task (two dispatches).</text>
+<rect x="37" y="945" width="606" height="150" rx="18" fill="#E4F5F0"/>
+<text x="56" y="984" fill="#126E65" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start">OPTIONAL EXTENSIONS</text>
+<text x="56" y="1018" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">A local model for tasks that need one.</text>
+<text x="56" y="1049" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Tailscale Serve for private review only.</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="es" width="680" height="1128" viewBox="0 0 680 1128" role="img" aria-labelledby="titre descr"><title id="titre">De la idea a la revisión</title><desc id="descr">El flujo del orquestador de origen parte de un objetivo, prepara un plan editable con tareas y dependencias y usa un ejecutor autorizado para proponer cambios. El recibo y la verificación dejan evidencia para revisar el cambio. La PoC prueba el mecanismo sólo con datos sintéticos y transporte simulado: sale con 75, recupera el recuento 3 con un despacho y llega a dos tras la aceptación humana. No genera código. El modelo local y Tailscale Serve para revisión son propuestas opcionales.</desc>
+<rect x="0" y="0" width="680" height="1128" rx="0" fill="#F1F5F7"/>
+<rect x="24" y="22" width="632" height="162" rx="24" fill="#122E3D"/>
+<rect x="43" y="39" width="592" height="32" rx="8" fill="#FFF0D6"/>
+<text x="54" y="62" fill="#81480C" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="700" text-anchor="start">CAPACIDADES DEL SISTEMA DE ORIGEN</text>
+<text x="43" y="123" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="38" font-weight="700" text-anchor="start">De la idea a la revisión</text>
+<text x="43" y="158" fill="#D6E8EE" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="400" text-anchor="start">Un cambio propuesto no es un cambio aceptado.</text>
+<rect x="37" y="208" width="606" height="91" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="249" r="23" fill="#126E65"/>
+<text x="75" y="257" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">1</text>
+<text x="112" y="245" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Idea y alcance</text>
+<text x="112" y="278" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">Define el objetivo y el repositorio autorizado.</text>
+<path d="M340 303v14m-7 -7 7 7 7 -7" fill="none" stroke="#126E65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="37" y="321" width="606" height="91" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="362" r="23" fill="#126E65"/>
+<text x="75" y="370" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">2</text>
+<text x="112" y="358" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Plan editable y aprobación</text>
+<text x="112" y="391" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">Ordena tareas y dependencias; aprueba el plan.</text>
+<path d="M340 416v14m-7 -7 7 7 7 -7" fill="none" stroke="#126E65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="37" y="434" width="606" height="123" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="475" r="23" fill="#126E65"/>
+<text x="75" y="483" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">3</text>
+<text x="112" y="471" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Trabajo autorizado</text>
+<text x="112" y="504" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">El ejecutor prepara una propuesta de código</text>
+<text x="112" y="534" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">con un diff que puedes revisar.</text>
+<path d="M340 561v14m-7 -7 7 7 7 -7" fill="none" stroke="#126E65" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="37" y="578" width="606" height="123" rx="16" fill="#FFFFFF" stroke="#CBD9E0" stroke-width="2"/>
+<circle cx="75" cy="619" r="23" fill="#126E65"/>
+<text x="75" y="627" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="middle">4</text>
+<text x="112" y="615" fill="#173247" font-family="DejaVu Sans, sans-serif" font-size="29" font-weight="700" text-anchor="start">Resultado verificable</text>
+<text x="112" y="648" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">El recibo y la comprobación dejan</text>
+<text x="112" y="678" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="400" text-anchor="start">el cambio listo para revisar.</text>
+<rect x="37" y="723" width="606" height="202" rx="18" fill="#FFF0D6"/>
+<text x="56" y="762" fill="#81480C" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start">LO QUE PRUEBA LA PoC</text>
+<text x="56" y="797" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Plan fijo, datos sintéticos y transporte simulado.</text>
+<text x="56" y="828" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">No genera código. Tras salir con 75, recupera</text>
+<text x="56" y="859" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">el recuento 3 con un despacho. La aceptación</text>
+<text x="56" y="890" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">habilita la segunda tarea (dos despachos).</text>
+<rect x="37" y="945" width="606" height="150" rx="18" fill="#E4F5F0"/>
+<text x="56" y="984" fill="#126E65" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start">AMPLIACIONES OPCIONALES</text>
+<text x="56" y="1018" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Modelo local para la tarea que lo necesite.</text>
+<text x="56" y="1049" fill="#405769" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start">Tailscale Serve sólo para revisar en privado.</text>
+</svg>

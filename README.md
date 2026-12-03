@@ -73,7 +73,7 @@ cp config/local.example.toml config/local.toml
 
 ## Evidencia y límites, sin confundir los recorridos
 
-El ensayo del coordinador documenta un modelo local que propuso dos tareas y un agente Pi que realizó una edición real de código; los cinco valores de la prueba pasaron. Hubo corrección humana del borrador y traslado manual de las tareas. La primera quedó pendiente de decisión por falta de un recibo vinculado y la segunda no se ejecutó. No se afirma un ciclo autónomo completo ni un despliegue en producción.
+El ensayo del coordinador documenta un modelo local que propuso dos tareas y un agente Pi que realizó una edición real de código; los cinco valores de la prueba pasaron. Hubo corrección humana del borrador y traslado manual de las tareas. El operador revisó y aprobó el cambio de código del ejemplo. La primera quedó pendiente de decisión por falta de un recibo vinculado y la segunda no se ejecutó. No se afirma un ciclo autónomo completo ni un despliegue en producción.
 
 El ejemplo de recuperación usa un ejecutor simulado para comprobar recuperación del recibo sin duplicar el despacho y aceptación explícita antes de continuar. La demo de reservas comprueba, por separado, la implementación de la funcionalidad descrita arriba.
 

@@ -73,7 +73,7 @@ cp config/local.example.toml config/local.toml
 
 ## Evidence and limits: keep the runs separate
 
-The coordinator walkthrough documents a local model proposing two tasks and a Pi agent making a real code edit; all five test values passed. The draft needed a human correction and tasks were transferred manually. The first task remained pending a decision because a linked receipt was missing; the second did not run. This does not claim a complete autonomous cycle or a production deployment.
+The coordinator walkthrough documents a local model proposing two tasks and a Pi agent making a real code edit; all five test values passed. The draft needed a human correction and tasks were transferred manually. The operator reviewed and approved the sample code change. The first task remained pending a decision because a linked receipt was missing; the second did not run. This does not claim a complete autonomous cycle or a production deployment.
 
 The recovery example uses a simulated executor to check receipt recovery without duplicate dispatch and explicit acceptance before continuation. Separately, the booking demo tests the functionality described above.
 

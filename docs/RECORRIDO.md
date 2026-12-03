@@ -90,7 +90,7 @@ Para conservar el resultado en la rama de trabajo, usa `git add -- duration.py` 
 | Despacho con Herdr y Pi | En un primer ensayo con el modelo pequeño se obtuvo texto sin edición. En una copia nueva e independiente, Pi con Qwen3 invocó lectura y edición reales sobre `duration.py`. |
 | Código y pruebas | La única línea modificada pasó de `return seconds // 100` a `return seconds // 60`. El test conservó su blob original y pasó con los cinco valores de la tabla inferior. El commit local de la rama fue `0a1f4070838d9c556c8c7293675f83676864d633`. |
 | Cola | La primera tarjeta terminó en `needs_decision` por falta de un resultado vinculado. La segunda seguía en `queued`. El README del ejemplo quedó pendiente. |
-| Revisión humana | El cambio y el resultado de la prueba se remitieron para revisión. La aceptación del código requiere una decisión expresa. |
+| Revisión humana | El operador aprobó expresamente la corrección del commit de muestra tras revisar el cambio y el resultado de los cinco casos. La aprobación se registró fuera de la cola de AIO. |
 
 | Segundos | 0 | 59 | 60 | 119 | 120 |
 |---|---:|---:|---:|---:|---:|

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="635" viewBox="0 0 800 635" role="img" aria-labelledby="title desc"><title id="title">Quién decide en la demo</title><desc id="desc">El operador aprueba el plan y acepta cada recibo. SQLite conserva las transiciones.</desc><rect width="800" height="635" fill="#f2f6f5"/><g font-family="sans-serif" fill="#163a37">
+<text x="29" y="46" font-size="31" font-weight="bold">Quién decide en la demo</text>
+<rect x="28" y="78" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="106" font-size="20" font-weight="bold">Operador</text>
+<text x="47" y="132" font-size="17">Lee las dos tarjetas y aprueba el plan fijo.</text>
+<path d="M66 151v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="163" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="191" font-size="20" font-weight="bold">Plan · PLAN</text>
+<text x="47" y="217" font-size="17">draft cuenta tres muestras. decision depende de draft.</text>
+<path d="M66 236v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="248" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="276" font-size="20" font-weight="bold">Coordinador · execute</text>
+<text x="47" y="302" font-size="17">Comprueba aprobación y dependencia. Registra la intención.</text>
+<path d="M66 321v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="333" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="361" font-size="20" font-weight="bold">Adaptador · simulate</text>
+<text x="47" y="387" font-size="17">Calcula con datos sintéticos y guarda un recibo por tarjeta.</text>
+<path d="M66 406v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="418" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="446" font-size="20" font-weight="bold">Contrato · observed_report</text>
+<text x="47" y="472" font-size="17">Valida identidad, informe terminal y huella conservada.</text>
+<path d="M66 491v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="503" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="531" font-size="20" font-weight="bold">Operador · accept</text>
+<text x="47" y="557" font-size="17">Contrasta el resultado. Su aceptación habilita la dependencia.</text>
+</g>
+</svg>

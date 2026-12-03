@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="720" viewBox="0 0 800 720" role="img" aria-labelledby="title desc"><title id="title">Un run con interrupción</title><desc id="desc">La recuperación lee el recibo del primer proceso antes de habilitar la segunda tarjeta.</desc><rect width="800" height="720" fill="#f2f6f5"/><g font-family="sans-serif" fill="#163a37">
+<text x="29" y="46" font-size="31" font-weight="bold">Un run con interrupción</text>
+<rect x="28" y="78" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="106" font-size="20" font-weight="bold">01   init → approve</text>
+<text x="47" y="132" font-size="17">El operador revisa criterios y aprueba las dos tarjetas.</text>
+<path d="M66 151v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="163" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="191" font-size="20" font-weight="bold">02   run draft</text>
+<text x="47" y="217" font-size="17">El proceso guarda intent. El adaptador cuenta 3 y escribe el recibo.</text>
+<path d="M66 236v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="248" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="276" font-size="20" font-weight="bold">03   Salida 75</text>
+<text x="47" y="302" font-size="17">El proceso termina. SQLite contiene intent y un despacho.</text>
+<path d="M66 321v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="333" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="361" font-size="20" font-weight="bold">04   run draft</text>
+<text x="47" y="387" font-size="17">Otro proceso lee el mismo recibo. Sigue habiendo un despacho.</text>
+<path d="M66 406v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="418" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="446" font-size="20" font-weight="bold">05   accept draft</text>
+<text x="47" y="472" font-size="17">El operador acepta el total. La segunda tarjeta queda habilitada.</text>
+<path d="M66 491v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="503" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="531" font-size="20" font-weight="bold">06   run decision</text>
+<text x="47" y="557" font-size="17">El adaptador contrasta 3 ≥ 3. Ya hay dos despachos.</text>
+<path d="M66 576v11m-4 -5 4 5 4 -5" fill="none" stroke="#285952" stroke-width="2"/>
+<rect x="28" y="588" width="744" height="73" rx="8" fill="#fff" stroke="#71918d"/>
+<text x="47" y="616" font-size="20" font-weight="bold">07   accept decision</text>
+<text x="47" y="642" font-size="17">El operador revisa «Umbral alcanzado» y acepta el resultado.</text>
+</g>
+</svg>

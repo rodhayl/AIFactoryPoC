@@ -58,7 +58,7 @@ def test_aio_commit_cycle_readonly_git(pilot):
     assert [c['cases']['cancelar_libera_hueco'] for c in checks] == [False,True,True]
     assert all(c['cases']['solo_una_confirmacion'] for c in checks)
     assert not x.db.reserve_next()
-    assert all(x.m._closures().get(x.m.queued_remote_job('local-aio',c['job'])['id'])['acceptance']=='NOT_REVIEWED' for c in checks)
+    assert all(x.m._closures().get(x.m.queued_remote_job(x.m.local_bridge.config.machine_id,c['job'])['id'])['acceptance']=='NOT_REVIEWED' for c in checks)
 
 
 @pytest.mark.parametrize('point', ['before_cas','after_cas'])

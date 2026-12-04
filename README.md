@@ -71,7 +71,7 @@ cp config/local.example.toml config/local.toml
 
 [Instalación y acceso Tailscale](docs/INSTALLATION.md) · [Recorrido con un modelo local](docs/RECORRIDO.md) · [Código y prueba de minutos](examples/minutes/) · [Ejemplo separado de recuperación](examples/recovery/README.md).
 
-Los [ciclos locales de revisión](docs/LOCAL_REVIEW_CYCLES.md) comprueban el commit de cada entrega y devuelven al ejecutor los criterios fallidos dentro del límite aprobado. Se activan por proyecto. Codex edita los archivos autorizados con `.git` en sólo lectura y AIO registra el commit; el [ensayo nativo documentado](docs/evidence/local-cycle-owner-20261204.md) terminó listo para revisión, sin aceptación automática.
+Los [ciclos locales de revisión](docs/LOCAL_REVIEW_CYCLES.md) están desactivados por defecto y se habilitan por proyecto. Este modo no admite ejecución remota. En una sesión local autorizada, Codex edita los archivos permitidos con `.git` en sólo lectura. AIO comprueba las rutas, crea el commit vinculado al intento y ejecuta la prueba aprobada sobre ese SHA. Si falla un criterio, el ciclo puede pedir una corrección dentro del límite aprobado. El [ensayo nativo documentado](docs/evidence/local-cycle-owner-20261204.md) quedó listo para revisión humana, sin aceptación ni integración automáticas.
 
 ## Evidencia y límites, sin confundir los recorridos
 
@@ -84,5 +84,3 @@ El ejemplo de recuperación usa un ejecutor simulado para comprobar recuperació
 Se excluyen estado y configuración operativa, credenciales, historiales privados, recetas específicas de una instalación y el renderer externo de Trading sin autorización de redistribución verificada. La configuración de ejemplo no incorpora destinos operativos. Los ejecutables de agentes, pesos de modelos y dependencias de terceros se obtienen por separado bajo sus propias licencias.
 
 Código propio bajo [MIT](LICENSE). Creado por David Muñoz.
-
-Codex edita los archivos; AIO registra el commit vinculado al intento y verifica su SHA. `.git` permanece en sólo lectura para el agente.

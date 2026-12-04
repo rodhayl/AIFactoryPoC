@@ -42,14 +42,6 @@ Codex's optional phase is supported for a sole correlated JSON report in a compl
 
 ## Archivos comprobados e informe inválido
 
-Un turno local terminado y correlacionado puede entregar archivos aunque su
-informe no cumpla el formato. AIO conserva el recibo fallido y las declaraciones
-no verificadas; comprueba el journal original, registra sólo las rutas aprobadas
-y ejecuta la prueba fijada sobre ese SHA. Sólo esta comprobación independiente
-permite avanzar. Un turno fallido, interrumpido o incierto no permite este paso.
+Un turno local terminado y correlacionado puede entregar archivos si el lector rechazó su informe con `INVALID_CRITERION`. AIO conserva el recibo fallido y las declaraciones no verificadas, comprueba el journal original, registra sólo las rutas aprobadas y ejecuta la prueba fijada sobre ese SHA. Sólo esta comprobación independiente permite avanzar, sin aceptar el recibo ni volver a enviar la tarea. `FINAL_COUNT` e `INVALID_REPORT` requieren recuperación explícita del informe del mismo turno, si procede; ninguno habilita esta vía. Si ya hay una intención de commit persistida, no se sustituye el recibo al que está vinculada. Los turnos fallidos, interrumpidos o inciertos no son aptos.
 
-A completed, correlated local turn can deliver verifiable files even when its
-report is malformed. The failed receipt remains unchanged and unaccepted. AIO
-validates the original journal, records the scoped files and checks the pinned
-test against that SHA. Failed, interrupted or uncertain turns cannot use this
-path. No new turn is sent just to rewrite the report.
+A completed, correlated local turn can deliver verifiable files if its report was rejected with `INVALID_CRITERION`. AIO keeps the failed receipt and unverified claims, checks the original journal, records only the authorized paths and runs the pinned test against that SHA. Only this independent check permits progress, without accepting the receipt or dispatching the task again. `FINAL_COUNT` and `INVALID_REPORT` require explicit recovery of the report from the same turn where applicable; neither enables this path. Once a durable commit intent exists, its associated receipt cannot be replaced. Failed, interrupted or uncertain turns are not eligible.

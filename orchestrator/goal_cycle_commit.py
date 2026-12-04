@@ -11,6 +11,7 @@ from .goals import enc, need
 
 EDIT_EVENT = "goal_cycle_edit_base"
 COMMIT_EVENT = "goal_cycle_commit"
+COMMIT_KEY_PREFIX = "cycle-commit:"
 
 
 def changed_paths(repo):
@@ -39,10 +40,10 @@ def candidate_tree(repo, base, allowed):
 
 
 def terminal_delivery(rt, q, job, closure):
-    """File verification may use a completed native turn despite an invalid report.
+    """Verify files independently when a completed turn has invalid criteria.
 
-    This never changes the failed receipt or accepts the agent's declarations.
-    Only the original local journal and an independently checked SHA are used.
+    Missing or malformed final reports require explicit same-turn recovery.
+    Neither path accepts the agent's declarations as verified work.
     """
     if not closure.get("integrity"):
         return False
@@ -69,8 +70,7 @@ def terminal_delivery(rt, q, job, closure):
             or result.get("evidence") != closure["receipt"]["evidence"] or len(result.get("evidence", [])) != 1):
         return False
     report = json.loads(result["evidence"][0]["content"])["report"]
-    return report.get("declared_outcome") is None and report.get("report_error") in (
-        "FINAL_COUNT", "INVALID_REPORT", "INVALID_CRITERION")
+    return report.get("declared_outcome") is None and report.get("report_error") == "INVALID_CRITERION"
 
 
 def record(rt, q, item, job, closure, criterion_base):
@@ -83,7 +83,7 @@ def record(rt, q, item, job, closure, criterion_base):
     attempt = rt.db.one("SELECT base FROM goal_attempts WHERE goal=? AND name=? AND job=?",
                         (q["id"], item["name"], job["id"]))
     need(attempt and attempt[0] == criterion_base and item["job"] == job["id"], "El retorno no pertenece al intento de la tarjeta.")
-    key = "cycle-commit:" + job["id"]
+    key = COMMIT_KEY_PREFIX + job["id"]
     # The existing DB writer transaction serializes recovery and grading of this attempt.
     with rt.db.tx() as tx:
         need(identity(repo) == (cycle["common"], cycle["branch"]), "Cambió el checkout o la rama autorizada.")

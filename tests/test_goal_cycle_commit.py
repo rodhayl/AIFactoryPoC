@@ -142,6 +142,7 @@ def test_invalid_report_independent_verification_and_restart(pilot):
     other, failed = invalid_report(x, correction)
     x.rt.tick()
     assert items(x)[0]['state'] == 'verified'
+    correction_head = sha(x.repo,'HEAD')
     x.rt = Runtime(x.cfg,x.db,None,x.m)
     x.rt.tick()
     x.rpc.start_value['turn']['id'] = 'dependent-on-verified-files'
@@ -155,10 +156,19 @@ def test_invalid_report_independent_verification_and_restart(pilot):
     assert [i['attempt'] for i in items(x)] == [2,1]
     assert len(x.rpc.starts) == 3 and not x.db.reserve_next()
     assert git(x.repo,'rev-list','--count',first_head+'..HEAD') == '2'
-    for r, old in [(remote, closure), (other, failed)]:
+    for r, old, jid, head, released in [
+        (remote, closure, job, first_head, False),
+        (other, failed, correction, correction_head, True),
+    ]:
         now = x.m._closures().get(r['id'])
         assert now['receipt_sha256'] == old['receipt_sha256']
         assert now['technical_status'] == 'failed' and now['acceptance'] == 'NOT_REVIEWED'
+        assert x.db.job(jid)['status'] == 'failed'
+        report = json.loads(now['receipt']['evidence'][0]['content'])['report']
+        assert report['report_error'] == 'INVALID_CRITERION' and report['declared_outcome'] is None
+        check = json.loads(x.db.one("SELECT message FROM events WHERE job_id=? AND kind='goal_cycle_test'", (jid,))[0])
+        assert (check['receipt'], check['head']) == (old['receipt_sha256'], head)
+        assert check['cases'] == dict(cancelar_libera_hueco=released, solo_una_confirmacion=True)
     assert x.db.one("SELECT count(*) FROM events WHERE kind='goal_cycle_report_invalid'")[0] == 2
 
 

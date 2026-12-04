@@ -1,5 +1,6 @@
 """Explicit recovery of an original local cycle report; never dispatches work."""
 import json
+from .goal_cycle_commit import COMMIT_KEY_PREFIX
 from .goals import enc, need
 from .goal_cycles import for_job
 
@@ -47,6 +48,8 @@ def recover(manager, job_id, expected_receipt_sha256, by):
         key = 'native-report-recovery:' + job_id
         intent = dict(source_receipt=expected_receipt_sha256, dispatch=remote['id'], by=by)
         with db.tx() as tx:
+            need(not tx.execute('SELECT 1 FROM settings WHERE key=?', (COMMIT_KEY_PREFIX + job_id,)).fetchone(),
+                 'AIO ya fijó el recibo para este commit; conserva el retorno original.')
             saved = tx.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
             if saved:
                 need(json.loads(saved[0]) == intent, 'La recuperación ya corresponde a otro recibo.')

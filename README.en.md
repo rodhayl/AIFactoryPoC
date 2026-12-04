@@ -71,7 +71,7 @@ cp config/local.example.toml config/local.toml
 
 [Installation and Tailscale access](docs/INSTALLATION.md) · [Review the minutes change and its evidence](docs/MINUTES.en.md) · [Full local-model walkthrough in Spanish](docs/RECORRIDO.md) · [Separate recovery example](examples/recovery/README.en.md). The installation guide is in Spanish.
 
-[Local review cycles](docs/LOCAL_REVIEW_CYCLES.md#english) check each delivered commit and return failed criteria to the writer within the approved correction budget. They are opt-in per project. Codex edits authorized files with read-only `.git`, and AIO records the commit. The [documented native trial](docs/evidence/local-cycle-owner-20261204.md) finished ready for human review, without automatic acceptance.
+[Local review cycles](docs/LOCAL_REVIEW_CYCLES.md#english) are off by default and enabled per project. This mode does not support remote execution. In an authorized local session, Codex edits the permitted files with `.git` in read-only mode. AIO checks the paths, creates the attempt-linked commit and runs the approved test against that SHA. If a criterion fails, the cycle can request a correction within the approved limit. The [documented native trial](docs/evidence/local-cycle-owner-20261204.md) finished ready for human review, without automatic acceptance or integration.
 
 ## Evidence and limits: keep the runs separate
 
@@ -84,5 +84,3 @@ The recovery example uses a simulated executor to check receipt recovery without
 Operational state and configuration, credentials, private histories, installation-specific deployment recipes and an external Trading renderer without verified redistribution authorization are excluded. The example configuration contains no operational destinations. Agent executables, model weights and third-party dependencies are obtained separately under their own licenses.
 
 Original code under [MIT](LICENSE). Created by David Muñoz.
-
-Codex edits the files; AIO records the attempt-linked commit and verifies its SHA. `.git` stays read-only for the agent.

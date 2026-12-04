@@ -135,7 +135,12 @@ def _decode_report(text):
         raise NativeContractError('INVALID_REPORT', 'Informe con constantes JSON inválidas.')
 
     try:
-        report = json.loads(text, object_pairs_hook=unique, parse_constant=constant)
+        # A single outer JSON fence is formatting, not a second report. Keep the
+        # hash of the exact native bytes; never extract JSON from surrounding prose.
+        body = text.strip()
+        if body.startswith("```json\n") and body.endswith("\n```"):
+            body = body[len("```json\n"):-len("\n```")]
+        report = json.loads(body, object_pairs_hook=unique, parse_constant=constant)
     except (ValueError, RecursionError):
         raise NativeContractError('INVALID_REPORT', 'Informe JSON final incompatible.') from None
     return raw, report
@@ -154,7 +159,7 @@ The caller also proves pagination complete and retains original bytes privately.
     _require(turn_status in ('completed', 'failed', 'interrupted'),
              'TURN_NOT_TERMINAL', 'El turno nativo aún no tiene estado terminal válido.')
     _require(isinstance(items, list), 'INVALID_ITEMS', 'Falta el conjunto de elementos nativos.')
-    final, seen = [], set()
+    final, unphased, seen = [], [], set()
     for entry in items:
         _require(isinstance(entry, dict) and entry.get('turnId') == turn_id,
                  'TURN_MISMATCH', 'Elemento de otro turno o sin correlación nativa.')
@@ -166,10 +171,19 @@ The caller also proves pagination complete and retains original bytes privately.
         seen.add(item['id'])
         if item['type'] == 'agentMessage' and item.get('phase') == 'final_answer':
             final.append(item)
+        elif item['type'] == 'agentMessage' and item.get('phase') is None:
+            unphased.append(item)
+    # Codex defines phase as optional for providers that omit it. Only a sole
+    # unphased report in a completed, fully paginated turn can use that contract.
+    selection = 'explicit_phase'
+    if not final and turn_status == 'completed' and len(unphased) == 1:
+        final = unphased
+        selection = 'completed_unphased_message'
     _require(len(final) == 1, 'FINAL_COUNT', 'Se requiere una única respuesta final del mismo turno.')
     return {
         **parse_execution_report(final[0].get('text'), criteria, completed=turn_status == 'completed'),
         'turn_id': turn_id, 'turn_status': turn_status, 'final_item_id': final[0]['id'],
+        'final_selection': selection,
     }
 
 

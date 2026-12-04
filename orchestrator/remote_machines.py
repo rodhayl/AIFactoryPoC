@@ -1628,6 +1628,9 @@ class RemoteMachineManager:
                              'dispatch_id':remote['id'],'receipt_sha256':closure['receipt_sha256'],
                              'technical_status':closure['technical_status'],'finished_at':job['finished_at'] or self.clock()}
                 finished_test = True
+            if finished_test and proof:
+                from .native_report_recovery import applied
+                execution = applied(self, job, remote, closure, execution)
             if finished_test:
                 # Completion is durable even when later evidence invalidates acceptance.
                 # Never reacquire this turn, replay this send, or release a successor's turn.

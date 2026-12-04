@@ -1,5 +1,6 @@
 """Independent native contract tests: in-memory fixtures, no agent or network."""
 import copy
+import hashlib
 import json
 
 import pytest
@@ -98,7 +99,7 @@ def test_normal_turn_completion_preserves_business_failure_or_block(outcome):
     assert value['declared_outcome'] == outcome and not value['all_criteria_declared_met']
 
 
-@pytest.mark.parametrize('phase', ['commentary', 'partial_answer', 'unspecified', None])
+@pytest.mark.parametrize('phase', ['commentary', 'partial_answer', 'unspecified'])
 def test_no_fallback_from_commentary_or_visible_capture(phase):
     with pytest.raises(NativeContractError, match='única respuesta final'):
         parse_native_report('turn-original', 'completed', items(phase=phase), CRITERIA)
@@ -205,3 +206,35 @@ def test_over_budget_final_is_rejected_not_truncated(field):
     if field == 'summary': body['summary'] = 'x'*2001
     else: body['criteria'][0]['evidence'] = 'x'*3501
     with pytest.raises(NativeContractError): parse_native_report('turn-original', 'completed', items(body), CRITERIA)
+
+
+def test_completed_unphased_json_fence_keeps_original_hash():
+    body = items(phase=None)
+    original = "```json\n" + body[0]['item']['text'] + "\n```"
+    body[0]['item']['text'] = original
+    report = parse_native_report('turn-original', 'completed', body, CRITERIA)
+    assert report['final_selection'] == 'completed_unphased_message'
+    assert report['report_sha256'] == hashlib.sha256(original.encode()).hexdigest()
+    assert report['acceptance'] == 'NOT_REVIEWED' and not report['dependency_satisfied']
+
+
+@pytest.mark.parametrize('status', ['inProgress', 'failed', 'interrupted'])
+def test_unphased_report_requires_completed_turn(status):
+    with pytest.raises(NativeContractError):
+        parse_native_report('turn-original', status, items(phase=None), CRITERIA)
+
+
+def test_two_unphased_reports_are_ambiguous():
+    body = items(phase=None) + items(phase=None)
+    body[1]['item']['id'] = 'another-message'
+    with pytest.raises(NativeContractError, match='única respuesta final'):
+        parse_native_report('turn-original', 'completed', body, CRITERIA)
+
+
+@pytest.mark.parametrize('wrapper', ['prefix', 'suffix', 'two_fences'])
+def test_json_fence_does_not_extract_from_prose_or_multiple_reports(wrapper):
+    body = items(phase=None)
+    fenced = '```json\n'+body[0]['item']['text']+'\n```'
+    body[0]['item']['text'] = {'prefix':'Done: '+fenced, 'suffix':fenced+' Done', 'two_fences':fenced+'\n'+fenced}[wrapper]
+    with pytest.raises(NativeContractError):
+        parse_native_report('turn-original', 'completed', body, CRITERIA)

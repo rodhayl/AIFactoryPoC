@@ -404,9 +404,10 @@ class NativeRPC:
                 rows, cursor = self._page(rpc('thread/items/list',params),cursor)
                 require(all(isinstance(row,dict) and row.get('turnId') == turn_id and
                             isinstance(row.get('item'),dict) for row in rows), 'Respuesta de otro turno')
-                # Do not retain tool calls, reasoning, prompts or unrelated text.
+                # Preserve optional provider phase until the terminal report is validated.
+                # Dropping unphased messages here hid genuine local-model returns.
                 items.extend(row for row in rows if row['item'].get('type') == 'agentMessage' and
-                             row['item'].get('phase') == 'final_answer')
+                             row['item'].get('phase') in (None, 'final_answer'))
                 if cursor is None: break
                 require(cursor not in seen,'Cursor nativo repetido'); seen.add(cursor)
             return {'id':turn_id,'status':found['status'],'items':items}
@@ -432,6 +433,8 @@ class NativeExecutor:
                 c.execute("ALTER TABLE native_turns ADD COLUMN ack_recovery_since REAL")
             if 'ack_recovered_at' not in columns:
                 c.execute("ALTER TABLE native_turns ADD COLUMN ack_recovered_at REAL")
+            if 'report_recovery_json' not in columns:
+                c.execute("ALTER TABLE native_turns ADD COLUMN report_recovery_json TEXT")
             c.commit()
 
     def _row(self, cid):
@@ -534,7 +537,7 @@ class NativeExecutor:
         require(row['endpoint']==endpoint and row['thread_id']==thread_id and row['cwd']==str(Path(cwd).resolve()),
                 'El vínculo nativo cambió; conserva el despacho')
         result.update(self._route(row))
-        if row['state']=='RECONCILED': return json.loads(row['result_json']),'RECONCILED'
+        if row['state']=='RECONCILED': return self._recovered_result(row) or json.loads(row['result_json']),'RECONCILED'
         if row['state']=='PRE_SEND_REJECTED':
             content=canonical({'source':'native_preflight','turn_start_sent':False,
                                'criteria':[],'verification':'NOT_PERFORMED','acceptance':'NOT_REVIEWED'}).decode()
@@ -564,9 +567,23 @@ class NativeExecutor:
         if turn['status']=='inProgress':
             return {**result,'technical_status':'running','phase':'native_turn_running',
                     'summary':'Turno nativo correlacionado en ejecución'},None
-        original=json.loads(retained['request_json'])
+        result.update(self._terminal_result(row, turn, json.loads(retained['request_json'])['payload']['criteria']))
+        with self.journal.connection() as c:
+            c.execute('BEGIN IMMEDIATE')
+            current=c.execute('SELECT * FROM native_turns WHERE command_id=?',(cid,)).fetchone()
+            if current['state']=='RECONCILED':
+                require(current['native_json']==canonical(turn).decode(),'Respuesta terminal cambió; conserva original')
+                c.commit(); return json.loads(current['result_json']),'RECONCILED'
+            c.execute("UPDATE native_turns SET state='RECONCILED',native_json=?,result_json=? WHERE command_id=?",
+                      (canonical(turn).decode(),canonical(result).decode(),cid)); c.commit()
+        return result,'RECONCILED'
+
+    @staticmethod
+    def _terminal_result(row, turn, criteria):
+        from .native_agent_contract import parse_native_report, NativeContractError
+        result = {}
         try:
-            declaration=parse_native_report(row['turn_id'],turn['status'],turn['items'],original['payload']['criteria'])
+            declaration=parse_native_report(row['turn_id'],turn['status'],turn['items'],criteria)
         except NativeContractError as exc:
             # An authentic terminal turn may fail before producing a report, or
             # violate its output schema. Finish the execution as FAILED, without
@@ -584,8 +601,8 @@ class NativeExecutor:
                      'criteria':[{**claim,'evidence':export_text(claim['evidence'])}
                                  for claim in declaration['criteria']]}
         # The wrapper owns the receipt, but names the report's origin honestly.
-        content=canonical({'source':'native_agent_report','thread_id':thread_id,'turn_id':row['turn_id'],
-                           **self._route(row),
+        content=canonical({'source':'native_agent_report','thread_id':row['thread_id'],'turn_id':row['turn_id'],
+                           **NativeExecutor._route(row),
                            'turn_status':turn['status'],'report':declaration,
                            'criteria_verification':'DECLARED_NOT_INDEPENDENTLY_VERIFIED',
                            'acceptance':'NOT_REVIEWED'}).decode()
@@ -598,12 +615,65 @@ class NativeExecutor:
                       summary=export_text(declaration.get('summary','Resultado nativo declarado')),
                       evidence=[{'id':'native:'+row['turn_id'],'kind':'result',
                                  'sha256':hashlib.sha256(content.encode()).hexdigest(),'content':content}])
+        return result
+
+    @staticmethod
+    def _recovered_result(row):
+        if not row.get('report_recovery_json'):
+            return None
+        saved = json.loads(row['report_recovery_json'])
+        checksum = saved.pop('sha256')
+        require(checksum == hashlib.sha256(canonical(saved)).hexdigest(), 'Recuperación conservada sin integridad')
+        require(saved['source_sha256'] == hashlib.sha256(row['result_json'].encode()).hexdigest()
+                and saved['turn']['id'] == row['turn_id'] and saved['turn']['status'] == 'completed',
+                'La recuperación del informe perdió su vínculo original')
+        require(saved['result']['native_report_recovery'] == {
+            'source_sha256': saved['source_sha256'],
+            'turn_sha256': hashlib.sha256(canonical(saved['turn'])).hexdigest()},
+            'La recuperación del informe perdió integridad')
+        return saved['result']
+
+    def recover_report(self, endpoint, thread_id, cwd, retained):
+        """Explicit re-read of the original terminal turn. Never starts another turn.
+
+        Preserve the original failed interpretation and bytes in native_turns.
+        The new interpretation is separately durable and idempotent.
+        """
+        cid = retained['command_id']
+        row = self._row(cid)
+        require(row and row['endpoint'] == endpoint and row['thread_id'] == thread_id
+                and row['cwd'] == str(Path(cwd).resolve()) and row['state'] == 'RECONCILED',
+                'Sólo se recupera el retorno terminal del vínculo original')
+        require(row['fingerprint'] == hashlib.sha256(canonical({'request': json.loads(retained['request_json']),
+                'endpoint': endpoint, 'thread': thread_id, 'cwd': str(Path(cwd).resolve())})).hexdigest(),
+                'El encargo original cambió; no se reinterpretan otros criterios')
+        saved = self._recovered_result(row)
+        if saved:
+            return saved
+        old = json.loads(row['result_json'])
+        native = json.loads(row['native_json'])
+        require(old.get('technical_status') == 'failed' and native.get('status') == 'completed'
+                and native.get('id') == row['turn_id'] and len(old.get('evidence', [])) == 1,
+                'El intento no es un retorno completado pendiente de interpretación')
+        report = json.loads(old['evidence'][0]['content'])['report']
+        require(report.get('report_error') in ('FINAL_COUNT', 'INVALID_REPORT'),
+                'Se conserva el fallo funcional o técnico original')
+        turn = self.rpc_factory(endpoint).turn(row.get('execution_thread_id') or thread_id, cwd, row['turn_id'])
+        require(turn.get('id') == row['turn_id'] and turn.get('status') == 'completed',
+                'El turno recuperado no coincide con el original')
+        result = {**old, **self._terminal_result(row, turn, json.loads(retained['request_json'])['payload']['criteria'])}
+        require(result['technical_status'] == 'succeeded', 'El informe recuperado sigue sin cumplir el contrato')
+        source = hashlib.sha256(row['result_json'].encode()).hexdigest()
+        result['native_report_recovery'] = dict(source_sha256=source, turn_sha256=hashlib.sha256(canonical(turn)).hexdigest())
+        record = dict(source_sha256=source, turn=turn, result=result)
+        record['sha256'] = hashlib.sha256(canonical(record)).hexdigest()
         with self.journal.connection() as c:
             c.execute('BEGIN IMMEDIATE')
-            current=c.execute('SELECT * FROM native_turns WHERE command_id=?',(cid,)).fetchone()
-            if current['state']=='RECONCILED':
-                require(current['native_json']==canonical(turn).decode(),'Respuesta terminal cambió; conserva original')
-                c.commit(); return json.loads(current['result_json']),'RECONCILED'
-            c.execute("UPDATE native_turns SET state='RECONCILED',native_json=?,result_json=? WHERE command_id=?",
-                      (canonical(turn).decode(),canonical(result).decode(),cid)); c.commit()
-        return result,'RECONCILED'
+            current = dict(c.execute('SELECT * FROM native_turns WHERE command_id=?', (cid,)).fetchone())
+            require(current['result_json'] == row['result_json'] and current['native_json'] == row['native_json'],
+                    'El retorno original cambió durante la recuperación')
+            if current.get('report_recovery_json'):
+                return self._recovered_result(current)
+            c.execute('UPDATE native_turns SET report_recovery_json=? WHERE command_id=?', (canonical(record).decode(), cid))
+            c.commit()
+        return result

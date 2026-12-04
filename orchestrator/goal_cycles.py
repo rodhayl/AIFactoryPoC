@@ -251,9 +251,19 @@ def assess(rt, q, item, task, job, closure, base):
     repo = rt.repo(q)
     need(repo and str(repo) == cycle["checkout"] and identity(repo) == (cycle["common"],cycle["branch"]),
          "Cambió la identidad de la rama o del checkout.")
-    if job["status"] != "succeeded":
+    from .goal_cycle_commit import terminal_delivery
+    if not terminal_delivery(rt, q, job, closure):
         stop(rt.db, q["id"], "Retorno técnico fallido; el operador debe revisar el intento original.")
         raise GoalError("Retorno técnico fallido; se conserva el intento original.")
+    if job["status"] == "failed":
+        # A previous version stopped before checking this completed file delivery.
+        # Retain its failed receipt; clear only that obsolete derived diagnostic.
+        with rt.db.tx() as tx:
+            if not tx.execute("SELECT 1 FROM events WHERE job_id=? AND kind='goal_cycle_report_invalid'", (job["id"],)).fetchone():
+                rt.db.event(job["id"], "goal_cycle_report_invalid", enc(dict(receipt=closure["receipt_sha256"],
+                    note="Informe inválido conservado; los archivos se comprueban de forma independiente.")), tx)
+            tx.execute("DELETE FROM settings WHERE key=? AND value=?", ("cycle-stop:"+q["id"],
+                "Retorno técnico fallido; el operador debe revisar el intento original."))
     if cycle.get("commit_owner") == "aio":
         from .goal_cycle_commit import record
         ref = record(rt, q, item, job, closure, base)

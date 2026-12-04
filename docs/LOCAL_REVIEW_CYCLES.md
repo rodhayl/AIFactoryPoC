@@ -38,3 +38,18 @@ Codex permite mensajes sin `phase` según el proveedor. AIO admite un único inf
 El responsable puede recuperar el informe del mismo intento de un ciclo pausado mediante `orchestrator.native_report_recovery.recover(manager, job_id, expected_receipt_sha256, by)`. Se conserva el fallo anterior y se añade la interpretación recuperada. La operación sólo lee el turno original: no ejecuta de nuevo la tarea, no acepta el resultado y no elimina reservas. Después, la reanudación normal permite comprobar y continuar lo pendiente.
 
 Codex's optional phase is supported for a sole correlated JSON report in a completed turn. The original bytes remain hashed. Explicit recovery of a previously misread local report retains the original failure and attempts, reads the same native turn, and never redispatches or accepts on the user's behalf.
+
+
+## Archivos comprobados e informe inválido
+
+Un turno local terminado y correlacionado puede entregar archivos aunque su
+informe no cumpla el formato. AIO conserva el recibo fallido y las declaraciones
+no verificadas; comprueba el journal original, registra sólo las rutas aprobadas
+y ejecuta la prueba fijada sobre ese SHA. Sólo esta comprobación independiente
+permite avanzar. Un turno fallido, interrumpido o incierto no permite este paso.
+
+A completed, correlated local turn can deliver verifiable files even when its
+report is malformed. The failed receipt remains unchanged and unaccepted. AIO
+validates the original journal, records the scoped files and checks the pinned
+test against that SHA. Failed, interrupted or uncertain turns cannot use this
+path. No new turn is sent just to rewrite the report.

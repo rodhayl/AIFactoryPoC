@@ -465,7 +465,7 @@ class Goals:
                     return
                 if i["attempt"]:
                     need(i["state"] == "followup" and c.execute(
-                        "SELECT 1 FROM jobs j JOIN events e ON e.job_id=j.id WHERE j.id=? AND j.status='succeeded' AND e.kind='goal_cycle_test'",
+                        "SELECT 1 FROM jobs j JOIN events e ON e.job_id=j.id WHERE j.id=? AND (j.status='succeeded' OR (j.status='failed' AND EXISTS (SELECT 1 FROM events c WHERE c.job_id=j.id AND c.kind='goal_cycle_commit'))) AND e.kind='goal_cycle_test'",
                         (i["job"],)).fetchone(), "Falta la comprobación atribuible al intento anterior.")
             criteria = [x["label"] for x in a["criteria"]]
             instructions = (

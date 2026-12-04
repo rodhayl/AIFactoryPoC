@@ -1,5 +1,6 @@
 """AIO records an authorized file delivery; the native writer never needs Git writes."""
 import json
+import hashlib
 import os
 import tempfile
 from pathlib import Path
@@ -37,12 +38,47 @@ def candidate_tree(repo, base, allowed):
         return git(repo, "write-tree", env=env)
 
 
+def terminal_delivery(rt, q, job, closure):
+    """File verification may use a completed native turn despite an invalid report.
+
+    This never changes the failed receipt or accepts the agent's declarations.
+    Only the original local journal and an independently checked SHA are used.
+    """
+    if not closure.get("integrity"):
+        return False
+    if job["status"] == "succeeded":
+        return True
+    if job["status"] != "failed" or json.loads(q["authority"])["cycle"].get("commit_owner") != "aio":
+        return False
+    local = rt.remotes.local_runtime(q["machine"])
+    if not local or local.binding.backend != "codex":
+        return False
+    remote = rt.remotes.queued_remote_job(q["machine"], job["id"])
+    row = local.adapter.native._row(remote["id"])
+    retained = local.journal.lookup(remote["id"])
+    if not row or not retained or row["state"] != "RECONCILED" or retained["state"] != "RECONCILED":
+        return False
+    from .native_executor import canonical
+    request = json.loads(retained["request_json"])
+    expected = dict(request=request, endpoint=local.config.native_endpoint,
+                    thread=q["session"], cwd=str(Path(rt.repo(q)).resolve()))
+    if row["fingerprint"] != hashlib.sha256(canonical(expected)).hexdigest():
+        return False
+    native, result = json.loads(row["native_json"]), json.loads(row["result_json"])
+    if (native.get("status") != "completed" or native.get("id") != row["turn_id"]
+            or result.get("evidence") != closure["receipt"]["evidence"] or len(result.get("evidence", [])) != 1):
+        return False
+    report = json.loads(result["evidence"][0]["content"])["report"]
+    return report.get("declared_outcome") is None and report.get("report_error") in (
+        "FINAL_COUNT", "INVALID_REPORT", "INVALID_CRITERION")
+
+
 def record(rt, q, item, job, closure, criterion_base):
     """Journal before CAS. Restart finishes the same commit, never another edit/send."""
     cycle = json.loads(q["authority"])["cycle"]
     allowed = json.loads(q["authority"])["allowed_paths"]
     repo = rt.repo(q)
-    need(closure.get("integrity") and job["status"] == "succeeded", "Falta el retorno terminal íntegro del intento.")
+    need(terminal_delivery(rt, q, job, closure), "Falta el retorno terminal íntegro del intento.")
     receipt = closure["receipt_sha256"]
     attempt = rt.db.one("SELECT base FROM goal_attempts WHERE goal=? AND name=? AND job=?",
                         (q["id"], item["name"], job["id"]))

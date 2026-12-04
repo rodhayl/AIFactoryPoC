@@ -107,3 +107,68 @@ def test_owner_rejects_scope_or_base_change(pilot,violation):
     assert not x.db.one('SELECT 1 FROM settings WHERE key=?',('cycle-commit:'+job,))
     assert items(x)[0]['state']=='running' and len(x.rpc.starts)==1
     assert not x.db.reserve_next()
+
+
+def invalid_report(x, job, status='completed'):
+    from test_native_executor_independent import one_criterion_turn
+    turn = one_criterion_turn()
+    turn['id'] = x.rpc.start_value['turn']['id']
+    turn['status'] = status
+    turn['items'][0]['turnId'] = turn['id']
+    body = json.loads(turn['items'][0]['item']['text'])
+    body['criteria'].append(dict(id=2, met=True, evidence='Unrequested claim, not evidence.'))
+    turn['items'][0]['item']['text'] = json.dumps(body)
+    x.rpc.turn_value = turn
+    remote = x.m.queued_remote_job(x.m.local_bridge.config.machine_id,job)
+    x.m.refresh_job(x.m.local_bridge.config.machine_id,remote['id'],'operator')
+    closure = x.m._closures().get(remote['id'])
+    assert x.db.job(job)['status'] == 'failed' and closure['acceptance'] == 'NOT_REVIEWED'
+    return remote, closure
+
+
+def test_invalid_report_independent_verification_and_restart(pilot):
+    x, job = start(pilot)
+    (x.repo/'booking.sql').write_text((FILES/'booking-first.sql').read_text())
+    remote, closure = invalid_report(x, job)
+    x.rt.tick()
+    assert items(x)[0]['state'] == 'followup'
+    first_head = sha(x.repo,'HEAD')
+    x.rt = Runtime(x.cfg,x.db,None,x.m)
+    x.rt.tick()
+    x.rpc.start_value['turn']['id'] = 'correction-invalid-report'
+    correction = dispatch(x)
+    assert 'cancelar_libera_hueco' in x.db.job(correction)['instructions']
+    (x.repo/'booking.sql').write_text((FILES/'booking-fixed.sql').read_text())
+    other, failed = invalid_report(x, correction)
+    x.rt.tick()
+    assert items(x)[0]['state'] == 'verified'
+    x.rt = Runtime(x.cfg,x.db,None,x.m)
+    x.rt.tick()
+    x.rpc.start_value['turn']['id'] = 'dependent-on-verified-files'
+    dependent = dispatch(x)
+    (x.repo/'usage.txt').write_text('Para liberar el hueco, cancelar.\n')
+    finish(x,dependent,'')
+    x.rt.tick()
+    x.rt = Runtime(x.cfg,x.db,None,x.m)
+    x.rt.tick()
+    assert x.rt.goals.get(x.g)['state'] == 'ready_review'
+    assert [i['attempt'] for i in items(x)] == [2,1]
+    assert len(x.rpc.starts) == 3 and not x.db.reserve_next()
+    assert git(x.repo,'rev-list','--count',first_head+'..HEAD') == '2'
+    for r, old in [(remote, closure), (other, failed)]:
+        now = x.m._closures().get(r['id'])
+        assert now['receipt_sha256'] == old['receipt_sha256']
+        assert now['technical_status'] == 'failed' and now['acceptance'] == 'NOT_REVIEWED'
+    assert x.db.one("SELECT count(*) FROM events WHERE kind='goal_cycle_report_invalid'")[0] == 2
+
+
+@pytest.mark.parametrize('status', ['failed','interrupted'])
+def test_noncompleted_turn_cannot_register_files(pilot, status):
+    x, job = start(pilot)
+    (x.repo/'booking.sql').write_text((FILES/'booking-fixed.sql').read_text())
+    base = sha(x.repo,'HEAD')
+    invalid_report(x,job,status)
+    x.rt.tick()
+    assert sha(x.repo,'HEAD') == base
+    assert not x.db.one("SELECT 1 FROM events WHERE kind='goal_cycle_commit'")
+    assert len(x.rpc.starts) == 1 and not x.db.reserve_next()

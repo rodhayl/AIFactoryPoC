@@ -29,3 +29,12 @@ Run `python -m pytest -q tests/test_goal_cycle_commit.py` for commit ownership, 
 The command above exercises the synthetic queue and UI regressions with a controlled transport. The booking verifier tests cancellation and competing reservations against the submitted Git version.
 
 [Resultado del ensayo nativo y límites de la entrega](evidence/local-cycle-owner-20261204.md).
+
+
+## Retornos locales con fase opcional
+
+Codex permite mensajes sin `phase` según el proveedor. AIO admite un único informe JSON de un turno completado y correlacionado, opcionalmente dentro de un único bloque Markdown `json`, conservando la huella de sus bytes originales. No acepta prosa, varios informes, otros turnos ni comentarios como respuesta final. Las pruebas del producto siguen siendo independientes.
+
+El responsable puede recuperar el informe del mismo intento de un ciclo pausado mediante `orchestrator.native_report_recovery.recover(manager, job_id, expected_receipt_sha256, by)`. Se conserva el fallo anterior y se añade la interpretación recuperada. La operación sólo lee el turno original: no ejecuta de nuevo la tarea, no acepta el resultado y no elimina reservas. Después, la reanudación normal permite comprobar y continuar lo pendiente.
+
+Codex's optional phase is supported for a sole correlated JSON report in a completed turn. The original bytes remain hashed. Explicit recovery of a previously misread local report retains the original failure and attempts, reads the same native turn, and never redispatches or accepts on the user's behalf.

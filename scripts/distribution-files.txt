@@ -148,6 +148,7 @@ orchestrator/native_agent_contract.py
 orchestrator/native_binding_migration.py
 orchestrator/native_executor.py
 orchestrator/native_maintenance.py
+orchestrator/native_report_recovery.py
 orchestrator/native_retirement.py
 orchestrator/offline_detached.py
 orchestrator/offline_maintenance.py
@@ -432,6 +433,7 @@ tests/test_native_frame_causal_origin.py
 tests/test_native_frame_paging.py
 tests/test_native_maintenance.py
 tests/test_native_maintenance_independent.py
+tests/test_native_report_recovery.py
 tests/test_native_terminal_release.py
 tests/test_native_transport_detail.py
 tests/test_offline_maintenance.py

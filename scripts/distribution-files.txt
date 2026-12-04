@@ -1,5 +1,6 @@
 .gitignore
 LICENSE
+README.en.md
 README.md
 config/examples/remote-release-preparation.json
 config/local.example.toml
@@ -41,8 +42,19 @@ docs/SCHEDULE_READVIEW_RECOVERY.md
 docs/control-read-only.md
 docs/examples/supervision/planes.json
 docs/final-output-and-recurrence.md
+docs/media/aifactory-poc-booking-race.en.svg
+docs/media/aifactory-poc-booking-race.es.svg
+docs/media/aifactory-poc-booking-story.en.svg
+docs/media/aifactory-poc-booking-story.es.svg
+docs/media/aifactory-poc-local-architecture.en.svg
+docs/media/aifactory-poc-local-architecture.es.svg
 docs/review-operations.md
 docs/settings-and-wait.md
+examples/equipment-booking/LICENSE
+examples/equipment-booking/README.md
+examples/equipment-booking/app.py
+examples/equipment-booking/index.html
+examples/equipment-booking/test_app.py
 examples/minutes/duration.py
 examples/minutes/test_duration.py
 examples/recovery/README.en.md

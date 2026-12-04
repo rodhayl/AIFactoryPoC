@@ -1,4 +1,4 @@
-# Material para revisión privada
+# Procedencia del material
 
 | Material incluido | Procedencia y alcance |
 |---|---|
@@ -8,4 +8,4 @@
 | tests | Casos locales con datos sintéticos. El sobre de mensaje final reproduce la forma de la fixture del contrato de informes. |
 | README y docs | Texto y esquemas SVG creados para este ejemplo. Los SVG contienen texto y formas básicas con fuente genérica del sistema. |
 
-La distribución contiene fuentes y documentación. Python, SQLite y las fuentes tipográficas las proporciona el entorno del lector. No se empaquetan intérpretes, ruedas, imágenes externas ni componentes de terceros. La selección de código de origen está destinada a la revisión privada solicitada. David Muñoz distribuye su código bajo la [licencia MIT](../../../LICENSE). Quedan pendientes cinco revisiones completas.
+La distribución contiene fuentes y documentación. Python, SQLite y las fuentes tipográficas las proporciona el entorno del lector. No se empaquetan intérpretes, ruedas, imágenes externas ni componentes de terceros. David Muñoz distribuye su código bajo la [licencia MIT](../../../LICENSE).

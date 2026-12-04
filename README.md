@@ -71,7 +71,7 @@ cp config/local.example.toml config/local.toml
 
 [Instalación y acceso Tailscale](docs/INSTALLATION.md) · [Recorrido con un modelo local](docs/RECORRIDO.md) · [Código y prueba de minutos](examples/minutes/) · [Ejemplo separado de recuperación](examples/recovery/README.md).
 
-Los [ciclos locales de revisión](docs/LOCAL_REVIEW_CYCLES.md) comprueban el commit de cada entrega y devuelven al ejecutor los criterios fallidos dentro del límite aprobado. Se activan por proyecto.
+Los [ciclos locales de revisión](docs/LOCAL_REVIEW_CYCLES.md) comprueban el commit de cada entrega y devuelven al ejecutor los criterios fallidos dentro del límite aprobado. Se activan por proyecto. Codex edita los archivos autorizados con `.git` en sólo lectura y AIO registra el commit; el [ensayo nativo documentado](docs/evidence/local-cycle-owner-20261204.md) terminó listo para revisión, sin aceptación automática.
 
 ## Evidencia y límites, sin confundir los recorridos
 

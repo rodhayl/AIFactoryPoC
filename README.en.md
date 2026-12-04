@@ -71,7 +71,7 @@ cp config/local.example.toml config/local.toml
 
 [Installation and Tailscale access](docs/INSTALLATION.md) · [Review the minutes change and its evidence](docs/MINUTES.en.md) · [Full local-model walkthrough in Spanish](docs/RECORRIDO.md) · [Separate recovery example](examples/recovery/README.en.md). The installation guide is in Spanish.
 
-[Local review cycles](docs/LOCAL_REVIEW_CYCLES.md#english) check each delivered commit and return failed criteria to the writer within the approved correction budget. They are opt-in per project.
+[Local review cycles](docs/LOCAL_REVIEW_CYCLES.md#english) check each delivered commit and return failed criteria to the writer within the approved correction budget. They are opt-in per project. Codex edits authorized files with read-only `.git`, and AIO records the commit. The [documented native trial](docs/evidence/local-cycle-owner-20261204.md) finished ready for human review, without automatic acceptance.
 
 ## Evidence and limits: keep the runs separate
 

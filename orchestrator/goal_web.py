@@ -16,6 +16,7 @@ LABELS = {
     "active": "En curso",
     "functional": "Paquete disponible · pendiente de prueba funcional",
     "complete": "Finalizado",
+    "ready_review": "Listo para revisión",
     "await_accept": "Integrado · pendiente de tu aceptación",
     "accepted": "Aceptado",
     "waiting": "En cola",
@@ -35,6 +36,7 @@ LABELS = {
 def routes(rt, render, checked_form, dispatcher, secret):
     from . import model_questions as questions
     from . import goal_phases as phases
+    from . import goal_cycles as cycles
     from .plan_critique import reading
     G, db = rt.goals, rt.db
 
@@ -49,21 +51,34 @@ def routes(rt, render, checked_form, dispatcher, secret):
     def visible(g):
         q=G.get(g)
         items=[dict(x) for x in db.rows(
-            "SELECT i.*,j.status AS job_status FROM goal_items i LEFT JOIN jobs j ON j.id=i.job "
+            "SELECT i.*,j.status AS job_status,j.status_detail AS queue_detail FROM goal_items i LEFT JOIN jobs j ON j.id=i.job "
             "WHERE i.goal=? ORDER BY i.name",(g,))]
         delivery=[dict(x) for x in db.rows("SELECT * FROM goal_deliveries WHERE goal=? ORDER BY id",(g,))]
         latest_check=db.one("SELECT max(e.id) FROM goal_attempts a JOIN events e ON e.job_id=a.job "
-                            "WHERE a.goal=? AND e.kind GLOB 'goal_check_[0-9]*'",(g,))[0]
+                            "WHERE a.goal=? AND (e.kind GLOB 'goal_check_[0-9]*' OR e.kind='goal_cycle_test')",(g,))[0]
         trial_count = db.one("SELECT count(*) FROM goal_package_trials WHERE goal=?", (g,))[0]
         advice = db.one("SELECT max(e.id) FROM goal_attempts a JOIN events e ON e.job_id=a.job "
                         "WHERE a.goal=? AND e.kind GLOB 'goal_advice_*' AND e.message<>''",(g,))[0] if json.loads(q["authority"]).get("idle_advice") else None
         question_marks = db.rows("SELECT value FROM settings WHERE key>=? AND key<? ORDER BY key",
                                  ("model-question-used:goal:"+g+":","model-question-used:goal:"+g+":~")) if "model_questions" in json.loads(q["authority"]) else []
-        stamp=digest([[r[0] for r in question_marks],reading(db,q),trial_count,latest_check,advice,q["revision"],q["state"],q["paused"],q["note"],q["session"],
-                      [[i[k] for k in ("name","state","attempt","note","result","job","job_status")] for i in items],
+        auth = json.loads(q["authority"])
+        profile = getattr(rt.cfg, "goal_cycle_tests", {}).get(q["project"])
+        preview = {}
+        if q["state"] == "draft":
+            try:
+                candidate = cycles.eligibility(rt, q, json.loads(q["plan"]))
+                preview = dict(writer=candidate["writer"], profile=profile,
+                               shared=rt.remotes.local_runtime(q["machine"]).config.shared_resources)
+            except (ValueError, OSError) as exc:
+                preview = dict(reason=str(exc))
+            preview["per_card"] = cycles.card_limit(auth)
+            preview["total"] = min(cycles.MAX_CORRECTIONS, preview["per_card"] * len(json.loads(q["plan"])))
+        cycle_view = cycles.view(rt, q)
+        stamp=digest([[r[0] for r in question_marks],reading(db,q),trial_count,latest_check,preview,cycle_view,advice,q["revision"],q["state"],q["paused"],q["note"],q["session"],
+                      [[i[k] for k in ("name","state","attempt","note","result","job","job_status","queue_detail")] for i in items],
                       [[d["id"],d["state"]] for d in delivery],
                       [v["token"] for v in rt.new_acp.permissions.visible(g)]])
-        return q,items,delivery,stamp
+        return q,items,delivery,stamp,preview,cycle_view
 
     def package_bytes(gid, item, n, login):
         from .goal_checks import ZIP_LIMIT, snapshot, within
@@ -120,7 +135,7 @@ def routes(rt, render, checked_form, dispatcher, secret):
 
     async def revision(req):
         try:
-            _,_,_,current=await run_in_threadpool(visible,req.path_params["gid"])
+            _,_,_,current,_,_=await run_in_threadpool(visible,req.path_params["gid"])
         except (ValueError,KeyError):
             return Response(status_code=404)
         tag='"'+current+'"'
@@ -150,7 +165,7 @@ def routes(rt, render, checked_form, dispatcher, secret):
                     channel=rt.cfg.goal_channels.get(p),
                 )
             if g:
-                q, rows, deliveries, stamp = visible(g)
+                q, rows, deliveries, stamp, preview, cycle_view = visible(g)
                 its = {v["name"]: v for v in rows}
                 for row in db.rows("SELECT a.name,j.id,j.status,j.instructions,EXISTS(SELECT 1 FROM events e WHERE e.job_id=j.id AND e.kind='goal_excluded_commit') AS excluded_commit FROM goal_attempts a JOIN jobs j ON j.id=a.job WHERE a.goal=? ORDER BY j.created_at,j.id", (g,)):
                     attempt = dict(row)
@@ -181,10 +196,15 @@ def routes(rt, render, checked_form, dispatcher, secret):
                     from .goal_advice import retained
                     it["local_advice"] = retained(db,q,definitions[it["name"]])
                     it["next_actor"] = next_actor(it, q["paused"], it["job"] in pending)
+                    if json.loads(q["authority"]).get("cycle") and it["state"] == "running":
+                        if it["job_status"] == "queued" and it["queue_detail"]:
+                            it["next_actor"] = it["queue_detail"]
+                        elif it["job_status"] == "succeeded":
+                            it["next_actor"] = "AIO comprueba la evidencia del mismo intento."
                     it["proof_rows"] = [(int(idx), value) for idx,value in json.loads(it["result"] or "{}").items()
                                         if idx.isdecimal() and isinstance(value,dict)]
                     it["may_retry_setup"]=req.state.login==q["created_by"] and rt.new_acp.retryable_setup(q,it)
-                    it["may_resume"]=it["state"]=="stalled" and can_resume(diagnosis(db,q,it))
+                    it["may_resume"]=not json.loads(q["authority"]).get("cycle") and it["state"]=="stalled" and can_resume(diagnosis(db,q,it))
                     it["may_request"]=it["state"]=="stalled" and req.state.login==q["created_by"] and can_request_review(rt,q,it)
                 from .goal_checkout import has_single_html, requested_html
                 packages=G.packages(q)
@@ -214,9 +234,11 @@ def routes(rt, render, checked_form, dispatcher, secret):
                     pending_permissions=(rt.new_acp.permissions.visible(g) if req.state.login==q["created_by"] else []),
                     goal_stamp=stamp,
                     approval_issues=G.approval_issues(json.loads(q["plan"]),json.loads(q["authority"])) if q["state"]=="draft" else [],
-                    goal_watching=q["state"] in ("planning","planning_call","active","functional") or (q["state"]=="draft" and bool(db.one(
-                        "SELECT 1 FROM settings WHERE key=? AND value=?",("goal-auto-armed:"+g,str(q["revision"]))))) or bool(critique and critique["state"] in ("busy","pending","working","checking","challenge")),
+                    goal_watching=q["state"] in ("draft","planning","planning_call","active","functional") or bool(critique and critique["state"] in ("busy","pending","working","checking","challenge")),
                     q=q,
+                    cycle_preview=preview, cycle_profile=preview.get("profile"), cycle_writer=preview.get("writer"),
+                    cycle_shared=preview.get("shared", ()),
+                    cycle_view=cycle_view, cycle_digest=digest,
                     first_use_intervention=rt.new_acp.blocked(q) if json.loads(q["authority"]).get("new_checkout") else "",
                     plan_usage=(rt.reviewer.limits.plan_usage(q["id"]) if
                                 any(k in json.loads(q["authority"]) for k in ("external_planner","previous_planner")) else {}),
@@ -450,6 +472,7 @@ def routes(rt, render, checked_form, dispatcher, secret):
                     "active",
                     "complete",
                     "await_accept",
+                    "ready_review",
                     "accepted",
                 ):
                     G.approve(g, rev)
@@ -537,7 +560,18 @@ def routes(rt, render, checked_form, dispatcher, secret):
                             rev = fresh["revision"] + 1
                         seq = G.save(g, rev, plan)
                         if verb == "approve":
-                            G.approve(g, seq)
+                            cycle = None
+                            if f.get("cycle_enable") == "1":
+                                need(by == q["created_by"], "El ciclo requiere al operador del objetivo.")
+                                fresh = G.get(g)
+                                cycle = cycles.approved(rt, fresh, json.loads(fresh["plan"]), f)
+                            G.approve(g, seq, cycle=cycle)
+                elif verb == "stop-cycle":
+                    with db.tx():
+                        fresh = G.get(g)
+                        need(by == fresh["created_by"] and int(rev) == fresh["revision"] and fresh["state"] == "active"
+                             and json.loads(fresh["authority"]).get("cycle"), "Objetivo o autorización distintos.")
+                        cycles.stop(db,g,"STOP solicitado por el operador.")
                 elif verb == "permission":
                     need(by==q["created_by"] and not q["paused"] and q["state"]=="active"
                          and int(rev)==q["revision"],"Esta operación necesita al operador del objetivo activo.")
@@ -608,16 +642,20 @@ def routes(rt, render, checked_form, dispatcher, secret):
                             package_bytes(g, package["item"], package["index"], by)
                         G.package_trial(g,int(rev),by,f.get("job"),f.get("sha"),f.get("path"),f.get("outcome"),f.get("observed"),f.get("extra_scenarios",""))
                 elif verb == "accept":
+                    if q["state"] == "ready_review":
+                        need(q["created_by"] == by and int(rev) == q["revision"],
+                             "La aceptación requiere al responsable y la revisión vigente.")
+                        cycles.start_version(db, q, rt.repo(q), json.loads(q["authority"])["cycle"])
                     from .goal_checkout import current_version
                     need(all(current_version(rt.repo(q),d) == "vigente" for d in G.packages(q) if d.get("checkout")),
                          "La carpeta cambió desde la prueba.")
                     need(
-                        q["state"] == "await_accept" and not G.needs_package_trial(q)
+                        q["state"] in ("await_accept","ready_review") and not G.needs_package_trial(q)
                         and json.loads(q["authority"])["human"],
                         "No hay aceptación pendiente.",
                     )
                     db.conn().execute(
-                        "UPDATE goals SET state='accepted',note=? WHERE id=? AND state='await_accept'",
+                        "UPDATE goals SET state='accepted',note=? WHERE id=? AND state IN ('await_accept','ready_review')",
                         ("Aceptado por " + by, g),
                     )
                 elif verb in ("receive", "integrate"):

@@ -86,6 +86,7 @@ class Config:
     local_deployments: object | None = None
     local_services: dict = field(default_factory=dict)
     trading_sources: object | None = None
+    goal_cycle_tests: dict = field(default_factory=dict)
     goal_channels: dict = field(default_factory=dict)
     individual_git_inputs: dict | None = None
 
@@ -274,11 +275,15 @@ def load(path: str | Path) -> Config:
     if any(key in raw for key in ("trading_sources", "local_deployments", "local_services")):
         raise ConfigError("Esta distribución no admite las recetas específicas de una instalación.")
 
+    from .goal_cycles import profiles as cycle_profiles
     from .goal_git import channels as goal_channels
     from .remote_git import individual_file_profile
-    try: individual_git_inputs=individual_file_profile(raw.get('individual_git_inputs'))
+    try:
+        individual_git_inputs = individual_file_profile(raw.get("individual_git_inputs"))
+        cycle_tests = cycle_profiles(raw.get("goal_cycle_tests", []))
     except ValueError as exc: raise ConfigError(str(exc)) from None
     return Config(
+        goal_cycle_tests=cycle_tests,
         individual_git_inputs=individual_git_inputs,
         goal_channels=goal_channels(raw.get('goal_channels',[])),
         local_agent_bridge=local_agent_bridge,

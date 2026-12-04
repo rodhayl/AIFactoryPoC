@@ -71,6 +71,8 @@ cp config/local.example.toml config/local.toml
 
 [Installation and Tailscale access](docs/INSTALLATION.md) · [Review the minutes change and its evidence](docs/MINUTES.en.md) · [Full local-model walkthrough in Spanish](docs/RECORRIDO.md) · [Separate recovery example](examples/recovery/README.en.md). The installation guide is in Spanish.
 
+[Local review cycles](docs/LOCAL_REVIEW_CYCLES.md#english) check each delivered commit and return failed criteria to the writer within the approved correction budget. They are opt-in per project.
+
 ## Evidence and limits: keep the runs separate
 
 The coordinator walkthrough documents a local model proposing two tasks and a Pi agent making a real code edit; all five test values passed. The draft needed a human correction and tasks were transferred manually. The operator reviewed and approved the sample code change. The first task remained pending a decision because a linked receipt was missing; the second did not run. This does not claim a complete autonomous cycle or a production deployment.

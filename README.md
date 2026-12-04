@@ -71,6 +71,8 @@ cp config/local.example.toml config/local.toml
 
 [Instalación y acceso Tailscale](docs/INSTALLATION.md) · [Recorrido con un modelo local](docs/RECORRIDO.md) · [Código y prueba de minutos](examples/minutes/) · [Ejemplo separado de recuperación](examples/recovery/README.md).
 
+Los [ciclos locales de revisión](docs/LOCAL_REVIEW_CYCLES.md) comprueban el commit de cada entrega y devuelven al ejecutor los criterios fallidos dentro del límite aprobado. Se activan por proyecto.
+
 ## Evidencia y límites, sin confundir los recorridos
 
 El ensayo del coordinador documenta un modelo local que propuso dos tareas y un agente Pi que realizó una edición real de código; los cinco valores de la prueba pasaron. Hubo corrección humana del borrador y traslado manual de las tareas. El operador revisó y aprobó el cambio de código del ejemplo. La primera quedó pendiente de decisión por falta de un recibo vinculado y la segunda no se ejecutó. No se afirma un ciclo autónomo completo ni un despliegue en producción.

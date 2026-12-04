@@ -1427,10 +1427,26 @@ class RemoteMachineManager:
             c.execute("INSERT INTO schedule_revisions VALUES(?,?,?,?,?)",(schedule_id,revision+1,row["spec_json"],by,self.clock()))
         return next(x for x in self.list_schedules(machine_id) if x["id"]==schedule_id)
 
-    def queue_ready(self, job, *, session_required=True):
+    def queue_ready(self, job, *, session_required=True, before_send=False):
         try:
             goal=self.db.one('SELECT g.* FROM goals g JOIN goal_attempts a ON a.goal=g.id WHERE a.job=?',(job['id'],))
             if goal:
+                cycle = json.loads(goal["authority"]).get("cycle")
+                if cycle:
+                    from .goal_cycles import gate, start_version, writer_identity
+                    reason = gate(self.cfg, self.db, goal, cycle)
+                    if reason:
+                        return False, reason
+                    local = self.local_runtime(goal["machine"])
+                    if writer_identity(local) != cycle["writer"]:
+                        return False, "Cambió la identidad del ejecutor autorizado."
+                    try:
+                        start_version(self.db, goal, local.config.project_path, cycle)
+                        if before_send:
+                            from .goal_cycles import sandbox_probe
+                            sandbox_probe()
+                    except ValueError as exc:
+                        return False, str(exc)
                 observed_initial = json.loads(goal['authority']).get('ordinary_job') == job['id']
                 if (goal['paused'] and not observed_initial) or goal['state']!='active':return False,'El objetivo está en pausa o ya no está activo.'
                 work=json.loads(goal['authority']).get('work_branch')
@@ -1525,7 +1541,7 @@ class RemoteMachineManager:
                     self.db.update_job(job_id,c,status="cancelled",finished_at=self.clock(),status_detail="Cancelado antes del envío remoto")
                     self.db.release(job_id,c)
                     return dict(self.db.job(job_id))
-                ready,detail = self.queue_ready(current)
+                ready,detail = self.queue_ready(current, before_send=True)
                 if not ready:
                     self.db.update_job(job_id,c,status="queued",status_detail=detail)
                     self.db.release(job_id,c)

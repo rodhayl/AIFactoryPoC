@@ -193,8 +193,9 @@ CREATE TABLE IF NOT EXISTS goal_attempts(goal TEXT NOT NULL,name TEXT NOT NULL,j
 
 
 class Goals:
-    def __init__(self, db):
+    def __init__(self, db, cfg=None):
         self.db = db
+        self.cfg = cfg
 
     def get(self, g):
         q = self.db.one("SELECT * FROM goals WHERE id=?", (g,))
@@ -330,6 +331,7 @@ class Goals:
             q = self.get(g)
             need(q["state"] == "active" and q["paused"] and q["created_by"] == by
                  and q["revision"] == int(rev), "Pausa el objetivo y revisa la versión actual.")
+            need(not json.loads(q["authority"]).get("cycle"), "El plan de este ciclo ya fue aprobado.")
             old = json.loads(q["plan"])
             need([t["id"] for t in normalized] == [t["id"] for t in old],
                  "La corrección conserva todas las tarjetas y su orden.")
@@ -387,17 +389,21 @@ class Goals:
                                   "si eso cumple el requisito.")
         return issues
 
-    def approve(self, g, rev):
+    def approve(self, g, rev, *, cycle=None):
         with self.db.tx() as c:
             q = self.get(g)
             need(
                 q["revision"] == int(rev), "El plan cambió; revisa la versión visible."
             )
-            if q["state"] in ("active", "complete", "await_accept"):
+            if q["state"] in ("active", "complete", "await_accept", "ready_review"):
                 return
             need(q["state"] == "draft", "No hay plan listo para aprobar.")
             approved = manifest(json.loads(q["plan"]))
             authority = json.loads(q["authority"])
+            if cycle:
+                need(cycle["plan"] == digest(approved), "El plan aprobado ha cambiado.")
+                authority.update(cycle=cycle, human=True)
+                c.execute("UPDATE goals SET authority=? WHERE id=?", (enc(authority), g))
             self.check_files(approved, authority)
             issues = self.approval_issues(approved, authority)
             need(not issues, " ".join(issues))
@@ -441,6 +447,26 @@ class Goals:
             ):
                 return
             auth = json.loads(q["authority"])
+            cycle = auth.get("cycle")
+            if cycle:
+                from .goal_cycles import gate, limit_reason, remaining, stop
+                reason = gate(self.cfg, self.db, q, cycle)
+                if reason:
+                    raise GoalError(reason)
+                if i["attempt"]:
+                    reason = limit_reason(auth, i, remaining(self.db, g))
+                    if reason:
+                        stop(self.db, g, reason)
+                        c.execute("UPDATE goal_items SET state='stalled',note=? WHERE goal=? AND name=?",
+                                  (reason, g, i["name"]))
+                        return
+                if c.execute("SELECT 1 FROM goal_items WHERE goal=? AND name<>? AND state NOT IN ('waiting','verified')",
+                             (g, a["id"])).fetchone():
+                    return
+                if i["attempt"]:
+                    need(i["state"] == "followup" and c.execute(
+                        "SELECT 1 FROM jobs j JOIN events e ON e.job_id=j.id WHERE j.id=? AND j.status='succeeded' AND e.kind='goal_cycle_test'",
+                        (i["job"],)).fetchone(), "Falta la comprobación atribuible al intento anterior.")
             criteria = [x["label"] for x in a["criteria"]]
             instructions = (
                 "OBJETIVO APROBADO: "
@@ -450,7 +476,7 @@ class Goals:
                 + "\nDestino de integración (no lo escribas): "
                 + (auth["destination"] or "sin integración Git")
                 + "\nTu tarea: "
-                + a["instructions"]
+                + ("Corrige únicamente los puntos pendientes indicados abajo." if cycle and cause else a["instructions"])
                 + "\nEntrega el resultado y pruebas por criterio. "
                 + ("Guarda los archivos en el alcance aprobado. No hagas commits, push ni integración."
                    if auth.get("delivery_only") else "Para cambios Git entrega el SHA completo de tu commit en tu rama de trabajo.")
@@ -545,6 +571,13 @@ class Goals:
                 cause = enc(missing)
                 auth = json.loads(q["authority"])
                 at_limit = "max_followups" in auth and i["attempt"] > auth["max_followups"]
+                limit_note = ""
+                if auth.get("cycle"):
+                    from .goal_cycles import limit_reason, remaining, stop
+                    limit_note = limit_reason(auth, i, remaining(self.db, g))
+                    if limit_note:
+                        stop(self.db, g, limit_note)
+                        at_limit = True
                 damaged = False
                 if auth.get("verification_version") == 1 and any(v["kind"].startswith("artifact_") for v in a["criteria"]):
                     failed_checks, damaged = c.execute("""
@@ -556,18 +589,21 @@ class Goals:
                         """,(g,a["id"])).fetchone()
                     at_limit = at_limit or failed_checks >= 3
                 state = "stalled" if damaged or at_limit or auth.get("one_attempt") or i["cause"] == cause else "followup"
+                if damaged:
+                    detail = "Historial de comprobación incompleto: "
+                elif at_limit:
+                    detail = limit_note + " " if limit_note else "Límite de continuaciones alcanzado: "
+                elif state == "stalled":
+                    detail = "Sin avance nuevo: "
+                else:
+                    detail = "Falta comprobar: "
                 c.execute(
                     "UPDATE goal_items SET state=?,cause=?,result=?,note=? WHERE goal=? AND name=?",
                     (
                         state,
                         cause,
                         enc(proof),
-                        (
-                            "Historial de comprobación incompleto: " if damaged else "Límite de continuaciones alcanzado: " if at_limit else "Sin avance nuevo: "
-                            if state == "stalled"
-                            else "Falta comprobar: "
-                        )
-                        + ", ".join(missing),
+                        detail + ", ".join(missing),
                         g,
                         a["id"],
                     ),
@@ -759,5 +795,5 @@ class Goals:
             pending_trial = self.needs_package_trial(q)
             c.execute(
                 "UPDATE goals SET state=? WHERE id=?",
-                ("functional" if pending_trial else "await_accept" if auth.get("human") else "complete", g),
+                ("ready_review" if auth.get("cycle") else "functional" if pending_trial else "await_accept" if auth.get("human") else "complete", g),
             )

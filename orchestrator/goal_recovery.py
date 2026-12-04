@@ -163,6 +163,8 @@ def terminal_retry(rt,q,item,*,operator=False,request_decision=False):
     A deliberate retry must name the last job shown to the operator. Journal uncertainty,
     permission denials and explicit model-reported blocks are never unlocked by this helper.
     """
+    if json.loads(q['authority']).get('cycle'):
+        return False
     limit = json.loads(q['authority']).get('max_followups')
     if limit is not None and item['attempt'] > limit:
         return False

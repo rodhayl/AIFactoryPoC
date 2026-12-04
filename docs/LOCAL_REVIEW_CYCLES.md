@@ -1,0 +1,23 @@
+# Ciclos locales de Objetivos supervisados
+
+El operador aprueba la rama de trabajo, los archivos, el ejecutor con su sesión, la prueba de referencia y el plazo antes del primer envío. El registro de pruebas está vacío por defecto. El ciclo admite un escritor Codex nativo local con checkout verificable. La ejecución remota permanece deshabilitada para este modo.
+
+Una prueba se registra en `[[goal_cycle_tests]]` mediante el identificador de proyecto, la ruta y el SHA-256 del verificador, las rutas de entrada y los nombres de los casos. El verificador queda fuera del alcance de escritura del agente. En Linux se ejecuta con Bubblewrap y límites de recursos sobre los archivos del commit que identifica el recibo. Devuelve un booleano por caso. El [verificador de reservas](../tests/fixtures/goal_cycles/verify_booking.py) comprueba que dos solicitudes simultáneas sólo confirman una reserva y que cancelar libera el hueco.
+
+Cada tarjeta conserva su intento inicial. Un criterio fallido puede generar feedback concreto. El presupuesto compartido permite como máximo dos correcciones en todo el objetivo y respeta cualquier límite inferior por tarjeta. La ficha muestra el límite efectivo y el motivo de parada. Si dos comprobaciones del mismo intento quedan inconclusas, el operador recibe el caso con el intento original. La prueba puede observarse o recuperarse sin enviar otra vez la tarea.
+
+La ficha muestra «Listo para revisión» cuando el coordinador ha comprobado los criterios sobre la versión entregada. La aceptación corresponde al operador y la integración es un paso posterior.
+
+Las [regresiones sintéticas](../tests/test_goal_cycles.py) utilizan un transporte controlado para comprobar la cola, los límites y la ficha. Para reproducir las de esta incorporación, desde un entorno de desarrollo Linux con las dependencias del lock y Bubblewrap operativo:
+
+```sh
+python -m pytest -q tests/test_goal_cycles.py -k 'inherited_budget or two_corrections_shared or inconclusive_check_is_bounded or ineligible_draft or operator_approval_readonly_detail'
+```
+
+## English
+
+Supervised Goals can verify a local writer's delivered commit against a pinned project test. The operator approves the work branch, writable files, bound native Codex session, test and deadline. Local cycles are off by default. Remote execution is disabled for this mode.
+
+A failed case can trigger targeted feedback. All tasks share at most two additional corrections, subject to each task's existing limit. After two inconclusive checks of the same attempt, the operator sees the reason and the original attempt is retained. A dependent task can proceed once its prerequisites have been verified. “Ready for review” leaves acceptance and integration to the operator.
+
+The command above exercises the synthetic queue and UI regressions with a controlled transport. The booking verifier tests cancellation and competing reservations against the submitted Git version.

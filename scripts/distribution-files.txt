@@ -22,6 +22,7 @@ docs/INBOX_RECONCILIATION.md
 docs/INSTALLATION.md
 docs/LOCAL_ACCEPTANCE.md
 docs/LOCAL_PRECLAIM_RECOVERY.md
+docs/LOCAL_REVIEW_CYCLES.md
 docs/LOCAL_SCHEDULE_CLONE.md
 docs/MINUTES.en.md
 docs/OFFLINE_MAINTENANCE_GUI.md
@@ -116,6 +117,7 @@ orchestrator/goal_advice.py
 orchestrator/goal_checkout.py
 orchestrator/goal_checks.py
 orchestrator/goal_commit.py
+orchestrator/goal_cycles.py
 orchestrator/goal_git.py
 orchestrator/goal_lanes.py
 orchestrator/goal_model.py
@@ -306,6 +308,9 @@ tests/export_schedule_readview_dom.py
 tests/export_settings_dom_independent.py
 tests/export_usability_dom.py
 tests/export_windows_dom_fixtures.py
+tests/fixtures/goal_cycles/booking-first.sql
+tests/fixtures/goal_cycles/booking-fixed.sql
+tests/fixtures/goal_cycles/verify_booking.py
 tests/fixtures/review_cases_v1.json
 tests/test_access.py
 tests/test_access_faults.py
@@ -374,6 +379,7 @@ tests/test_goal_check_plans.py
 tests/test_goal_checkout.py
 tests/test_goal_checkout_acp.py
 tests/test_goal_commit_evidence.py
+tests/test_goal_cycles.py
 tests/test_goal_first_use_concurrency.py
 tests/test_goal_native_permission.py
 tests/test_goal_phases.py

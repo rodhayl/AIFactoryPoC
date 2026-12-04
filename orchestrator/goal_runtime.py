@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 class Runtime:
     def __init__(self, cfg, db, reviewer, remotes, *, call=None):
         self.cfg, self.db, self.reviewer, self.remotes = cfg, db, reviewer, remotes
-        self.goals = Goals(db)
+        self.goals = Goals(db, cfg)
         remotes.goal_runtime = self
         from .goal_acp import GoalAcp
         self.new_acp = db.goal_acp = GoalAcp(self)
@@ -436,17 +436,18 @@ class Runtime:
 
     def active(self, q):
         g = q["id"]
+        cycle = json.loads(q["authority"]).get("cycle")
         definitions = {a["id"]: a for a in json.loads(q["plan"])}
         # Reconcile existing receipts first; one unavailable binding must not stop
         # disjoint cards or the ordinary dispatcher.
         for i in sorted(self.goals.items(g), key=lambda it: it["state"] != "running"):
             a = definitions[i["name"]]
             try:
-                if i["state"] in ("stalled","followup") and retained_delivery(self,q,i,a):
+                if not cycle and i["state"] in ("stalled","followup") and retained_delivery(self,q,i,a):
                     continue
                 if i["state"] == "running":
                     self.assess(q, i, a)
-                elif i["state"] == "stalled":
+                elif i["state"] == "stalled" and not cycle:
                     from .goal_recovery import terminal_retry
                     if self.retry_citation_review(q, i, a):
                         continue
@@ -507,6 +508,10 @@ class Runtime:
             return bool(changed.rowcount)
 
     def admit(self, q, i, a):
+        cycle = json.loads(q["authority"]).get("cycle")
+        if cycle:
+            from .goal_cycles import start_version
+            start_version(self.db, q, self.repo(q), cycle)
         brief = {
             "project_id": q["project"],
             "agent_id": q["agent"],
@@ -564,7 +569,7 @@ class Runtime:
             if i["cause"]
             else ""
         )
-        if cause and (auth.get('new_checkout') or auth.get("ordinary_job")):
+        if cause and not auth.get("cycle") and (auth.get('new_checkout') or auth.get("ordinary_job")):
             from .goal_recovery import supervised_next
             advice=supervised_next(self,q,i,a)
             if advice: cause += "\nSiguiente paso de recuperación: " + advice
@@ -722,8 +727,11 @@ class Runtime:
         base = self.db.one("SELECT base FROM goal_attempts WHERE job=?", (j["id"],))[
             "base"
         ]
-        repo = self.repo(q)
         auth = json.loads(q["authority"])
+        if auth.get("cycle"):
+            from .goal_cycles import assess
+            return assess(self, q, i, a, j, closure, base)
+        repo = self.repo(q)
         if repo and auth.get("work_branch"):
             need(
                 identity(repo)[1] == auth["work_branch"],

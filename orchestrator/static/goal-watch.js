@@ -16,7 +16,16 @@
     if (part && (e.target.form || e.target.closest("form"))) edited.add(part);
   };
   document.addEventListener("input", edit);
-  document.addEventListener("change", edit);
+  document.addEventListener("change", e => {
+    edit(e);
+    const form = e.target.form;
+    if (form?.id !== "draft-plan" || e.target.name !== "one_attempt") return;
+    const cycle = form.elements.namedItem("cycle_enable");
+    if (cycle) {
+      cycle.disabled = e.target.checked;
+      if (cycle.disabled) cycle.checked = false;
+    }
+  });
 
   function sync(fresh,mark) {
     let deferred = false;

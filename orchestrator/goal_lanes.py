@@ -65,7 +65,10 @@ def distinct(a, b):
     )
 
 
-def lane(manager, job):
+def lane(manager, job, *, for_resources=False):
+    from .goal_cycles import for_job
+    if not for_resources and for_job(manager.db, job):
+        return None  # The cycle always takes the ordinary exclusive project reservation.
     try:
         target = json.loads(job["target_json"])
         if target.get("mode") == "goal_acp":
@@ -87,14 +90,16 @@ def lane(manager, job):
 
 
 def resources(manager, job):
-    r = lane(manager, job)
+    r = lane(manager, job, for_resources=True)
     if not r:
         return None
 
     def key(*v):
         return hashlib.sha256(json.dumps(v).encode()).hexdigest()
 
-    return tuple(
+    from .goal_cycles import for_job
+    project = (f"project:{job['project_id']}",) if for_job(manager.db, job) else ()
+    return project + tuple(
         "scope:" + key(kind, item)
         for kind, item in [("cwd", r[1]), ("branch", [r[0], r[2]]), ("session", r[3])]
         + [("shared", s) for s in r[4]]

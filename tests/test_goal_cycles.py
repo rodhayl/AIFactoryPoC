@@ -59,6 +59,7 @@ def pilot(native_queue, monkeypatch):
     x.q = x.rt.goals.get(x.g)
     x.form = dict(cycle_writer=cycle.writer_identity(x.m.local_bridge), cycle_minutes="60",cycle_profile=digest(profile),cycle_cost="uncapped")
     x.policy = cycle.approved(x.rt,x.q,PLAN,x.form)
+    x.policy.pop("commit_owner")  # Existing approvals retain the declared-commit contract.
     x.repo = repo
     return x
 
@@ -427,8 +428,8 @@ def test_inherited_budget_from_preview_to_stall(pilot,env,cap):
         approve(x)
         for n in range(1,cap+2):
             job = dispatch(x)
-            head = write(x.repo,"booking.sql",(FILES / "booking-first.sql").read_text() + "\n"*n)
-            finish(x,job,head)
+            (x.repo/"booking.sql").write_text((FILES / "booking-first.sql").read_text() + "\n"*n)
+            finish(x,job,"")
             x.rt.tick()
             if n <= cap:
                 assert items(x)[0]["state"] == "followup"

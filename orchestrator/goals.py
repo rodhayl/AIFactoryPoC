@@ -479,9 +479,11 @@ class Goals:
                 + ("Corrige únicamente los puntos pendientes indicados abajo." if cycle and cause else a["instructions"])
                 + "\nEntrega el resultado y pruebas por criterio. "
                 + ("Guarda los archivos en el alcance aprobado. No hagas commits, push ni integración."
-                   if auth.get("delivery_only") else "Para cambios Git entrega el SHA completo de tu commit en tu rama de trabajo.")
+                   if auth.get("delivery_only") or (cycle and cycle.get("commit_owner") == "aio") else "Para cambios Git entrega el SHA completo de tu commit en tu rama de trabajo.")
                 + " No modifiques otras ramas o sesiones."
             )
+            if cycle and cycle.get("commit_owner") == "aio":
+                instructions += " AIO comprobará los archivos y registrará el commit del intento; no declares un SHA propio."
             if auth.get("ordinary_job"):
                 original = self.db.job(auth["ordinary_job"])
                 need(original and i["task"] == original["task_id"], "El encargo original cambió.")
@@ -541,6 +543,11 @@ class Goals:
             c.execute(
                 "INSERT INTO goal_attempts VALUES(?,?,?,?)", (g, a["id"], jid, base)
             )
+            if cycle and cycle.get("commit_owner") == "aio":
+                from .goal_cycle_commit import EDIT_EVENT
+                from .goal_cycles import start_version
+                edit_base = start_version(self.db, q, cycle["checkout"], cycle)
+                self.db.event(jid, EDIT_EVENT, enc(dict(head=edit_base)), c)
             c.execute(
                 "UPDATE goal_items SET task=?,job=?,attempt=?,state='running',note='' WHERE goal=? AND name=?",
                 (task, jid, n, g, a["id"]),

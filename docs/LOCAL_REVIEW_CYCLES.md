@@ -2,7 +2,9 @@
 
 El operador aprueba la rama de trabajo, los archivos, el ejecutor con su sesión, la prueba de referencia y el plazo antes del primer envío. El registro de pruebas está vacío por defecto. El ciclo admite un escritor Codex nativo local con checkout verificable. La ejecución remota permanece deshabilitada para este modo.
 
-Una prueba se registra en `[[goal_cycle_tests]]` mediante el identificador de proyecto, la ruta y el SHA-256 del verificador, las rutas de entrada y los nombres de los casos. El verificador queda fuera del alcance de escritura del agente. En Linux se ejecuta con Bubblewrap y límites de recursos sobre los archivos del commit que identifica el recibo. Devuelve un booleano por caso. El [verificador de reservas](../tests/fixtures/goal_cycles/verify_booking.py) comprueba que dos solicitudes simultáneas sólo confirman una reserva y que cancelar libera el hueco.
+Una prueba se registra en `[[goal_cycle_tests]]` mediante el identificador de proyecto, la ruta y el SHA-256 del verificador, las rutas de entrada y los nombres de los casos. El verificador queda fuera del alcance de escritura del agente. En Linux se ejecuta con Bubblewrap y límites de recursos sobre los archivos del commit que AIO vincula al recibo terminal. Devuelve un booleano por caso. El [verificador de reservas](../tests/fixtures/goal_cycles/verify_booking.py) comprueba que dos solicitudes simultáneas sólo confirman una reserva y que cancelar libera el hueco.
+
+En las nuevas aprobaciones, Codex edita sólo los archivos autorizados y mantiene `.git` en sólo lectura. AIO verifica la base, las rutas y el retorno terminal; crea un commit con autor y committer `AIOrchestrator`, registra el vínculo al intento y verifica ese SHA. La intención persistente y la actualización CAS permiten recuperar el mismo commit tras un reinicio sin volver a enviar. Las aprobaciones anteriores conservan su contrato de entrega.
 
 Cada tarjeta conserva su intento inicial. Un criterio fallido puede generar feedback concreto. El presupuesto compartido permite como máximo dos correcciones en todo el objetivo y respeta cualquier límite inferior por tarjeta. La ficha muestra el límite efectivo y el motivo de parada. Si dos comprobaciones del mismo intento quedan inconclusas, el operador recibe el caso con el intento original. La prueba puede observarse o recuperarse sin enviar otra vez la tarea.
 
@@ -19,5 +21,9 @@ python -m pytest -q tests/test_goal_cycles.py -k 'inherited_budget or two_correc
 Supervised Goals can verify a local writer's delivered commit against a pinned project test. The operator approves the work branch, writable files, bound native Codex session, test and deadline. Local cycles are off by default. Remote execution is disabled for this mode.
 
 A failed case can trigger targeted feedback. All tasks share at most two additional corrections, subject to each task's existing limit. After two inconclusive checks of the same attempt, the operator sees the reason and the original attempt is retained. A dependent task can proceed once its prerequisites have been verified. “Ready for review” leaves acceptance and integration to the operator.
+
+For new approvals Codex edits files with read-only `.git`. AIO checks the unchanged base, authorized paths and correlated terminal return, then records an AIO-authored commit and verifies that SHA. The persisted intent recovers the same commit across a restart without another dispatch. Existing approvals keep their original delivery contract.
+
+Run `python -m pytest -q tests/test_goal_cycle_commit.py` for commit ownership, scope rejection and crash recovery regressions. These use a controlled transport, not a real agent.
 
 The command above exercises the synthetic queue and UI regressions with a controlled transport. The booking verifier tests cancellation and competing reservations against the submitted Git version.

@@ -151,6 +151,7 @@
 <input type="hidden" name="cycle_writer" value="{{cycle_writer}}">
 <input type="hidden" name="cycle_profile" value="{{cycle_digest(cycle_profile)}}">
 <p>Rama {{auth.work_branch}} · ejecutor {{q.agent}} en {{q.machine}} · sesión {{q.session}} · proyecto {{q.project}} · un escritor. Rutas: {{auth.allowed_paths|join(', ')}}. Recursos compartidos: {{cycle_shared|join(', ') or 'ninguno declarado'}}.</p>
+<p>Codex edita los archivos autorizados con .git de sólo lectura. AIO registra el commit de cada retorno terminal y verifica esa versión.</p>
 <p>Prueba {{cycle_profile.test}} · SHA-256 <code>{{cycle_profile.sha256}}</code>. Entradas: {{cycle_profile.inputs|join(', ')}}. Casos: {{cycle_profile.cases|join(', ')}}. Sin red, 20 s de reloj, 15 s de CPU, 512 MiB de espacio de direcciones por proceso y 32 MiB temporales por prueba.</p>
 <label>Plazo para iniciar trabajo (minutos)<input type="number" min="1" max="1440" name="cycle_minutes" value="60"></label>
 <label>Presupuesto del ejecutor<select name="cycle_cost"><option value="required">Exigir tope monetario (ejecutor no apto)</option><option value="uncapped">Autorizo sin tope monetario exigible</option></select></label>
@@ -161,6 +162,7 @@
 <p>Saldo global sin consumir: {{cycle_view.shared}} de 2. Máximo autorizado por tarjeta: {{cycle_view.per_card}}.{% if cycle_view.cards and not cycle_view.reason %} Por tarjeta pendiente:{% for name,available in cycle_view.cards.items() %} {{name}} ({{available}}){% endfor %}.{% endif %}</p>
 <p>Tokens medidos del plan: {{cycle_view.usage.get('total_tokens','sin medición')}}. Reserva estimada del proyecto hoy: {{cycle_view.reserved}} {{cycle_view.currency}} ({{cycle_view.unpriced}} llamadas sin precio). Gasto confirmado del ejecutor: desconocido.</p>
 {% if q.state=='ready_review' %}<p>El operador debe revisar el código y sus pruebas.</p>{% elif cycle_view.reason %}<p>Intervención del operador: {{cycle_view.reason}}</p>{% endif %}
+{% if auth.cycle.commit_owner == "aio" %}<p>Archivos editados por el ejecutor; commits registrados por AIO y vinculados al intento.</p>{% endif %}
 <p>La verificación usa <code>{{auth.cycle.test}}</code> (SHA-256 <code>{{auth.cycle.sha256}}</code>), desde el commit aprobado <code>{{auth.cycle.base}}</code>.</p>
 {% for check in cycle_view.checks %}<p>Vuelta {{check.attempt}} · <a href="/jobs/{{check.job}}">{{check.job}}</a> · versión <code>{{check.head}}</code> · {{auth.cycle.test}}{% for case,passed in check.cases.items() %} · {{case}} {{'PASS' if passed else 'FAIL'}}{% endfor %}</p>{% endfor %}
 {% if q.state=='active' and request.state.login==q.created_by %}{{action('stop-cycle','STOP · detener nuevos envíos')}}{% endif %}</section>

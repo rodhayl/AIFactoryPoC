@@ -84,3 +84,5 @@ The recovery example uses a simulated executor to check receipt recovery without
 Operational state and configuration, credentials, private histories, installation-specific deployment recipes and an external Trading renderer without verified redistribution authorization are excluded. The example configuration contains no operational destinations. Agent executables, model weights and third-party dependencies are obtained separately under their own licenses.
 
 Original code under [MIT](LICENSE). Created by David Muñoz.
+
+Codex edits the files; AIO records the attempt-linked commit and verifies its SHA. `.git` stays read-only for the agent.

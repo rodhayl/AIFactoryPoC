@@ -101,7 +101,9 @@ def approved(rt, q, plan, form):
     need(minutes.isascii() and minutes.isdecimal() and len(minutes) <= 4 and 1 <= int(minutes) <= 1440,
          "Indica un plazo de 1 a 1440 minutos.")
     sandbox_probe()
-    return dict(candidate, deadline=time.time() + 60 * int(minutes), cost="uncapped", plan=digest(plan))
+    from .goal_cycle_commit import clean_base
+    clean_base(rt.repo(q))
+    return dict(candidate, commit_owner="aio", deadline=time.time() + 60 * int(minutes), cost="uncapped", plan=digest(plan))
 
 
 def card_limit(auth):
@@ -201,6 +203,9 @@ def start_version(db, q, repo, cycle):
              "La comprobación conservada ya no coincide con la tarjeta.")
         expected = check["head"]
     need(sha(repo, "HEAD") == expected, "La rama avanzó fuera del intento comprobado; revisa la versión.")
+    if cycle.get("commit_owner") == "aio":
+        from .goal_cycle_commit import clean_base
+        clean_base(repo)
     return expected
 
 
@@ -249,7 +254,11 @@ def assess(rt, q, item, task, job, closure, base):
     if job["status"] != "succeeded":
         stop(rt.db, q["id"], "Retorno técnico fallido; el operador debe revisar el intento original.")
         raise GoalError("Retorno técnico fallido; se conserva el intento original.")
-    ref = commit_reference(repo, base, closure["receipt"])
+    if cycle.get("commit_owner") == "aio":
+        from .goal_cycle_commit import record
+        ref = record(rt, q, item, job, closure, base)
+    else:  # Existing approvals retain their original delivery contract.
+        ref = commit_reference(repo, base, closure["receipt"])
     need(ref, "Falta el SHA atribuible al recibo terminal; se comprueba de nuevo el mismo intento.")
     head = ref["head"]
     allowed = json.loads(q["authority"])["allowed_paths"]

@@ -117,6 +117,7 @@ orchestrator/goal_advice.py
 orchestrator/goal_checkout.py
 orchestrator/goal_checks.py
 orchestrator/goal_commit.py
+orchestrator/goal_cycle_commit.py
 orchestrator/goal_cycles.py
 orchestrator/goal_git.py
 orchestrator/goal_lanes.py
@@ -379,6 +380,7 @@ tests/test_goal_check_plans.py
 tests/test_goal_checkout.py
 tests/test_goal_checkout_acp.py
 tests/test_goal_commit_evidence.py
+tests/test_goal_cycle_commit.py
 tests/test_goal_cycles.py
 tests/test_goal_first_use_concurrency.py
 tests/test_goal_native_permission.py

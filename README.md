@@ -84,3 +84,5 @@ El ejemplo de recuperación usa un ejecutor simulado para comprobar recuperació
 Se excluyen estado y configuración operativa, credenciales, historiales privados, recetas específicas de una instalación y el renderer externo de Trading sin autorización de redistribución verificada. La configuración de ejemplo no incorpora destinos operativos. Los ejecutables de agentes, pesos de modelos y dependencias de terceros se obtienen por separado bajo sus propias licencias.
 
 Código propio bajo [MIT](LICENSE). Creado por David Muñoz.
+
+Codex edita los archivos; AIO registra el commit vinculado al intento y verifica su SHA. `.git` permanece en sólo lectura para el agente.

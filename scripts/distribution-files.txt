@@ -41,6 +41,7 @@ docs/REVIEW_RESOURCE_LIMITS.md
 docs/SCHEDULE_FAILURE_ISOLATION.md
 docs/SCHEDULE_READVIEW_RECOVERY.md
 docs/control-read-only.md
+docs/evidence/local-cycle-owner-20261204.md
 docs/examples/supervision/planes.json
 docs/final-output-and-recurrence.md
 docs/media/aifactory-poc-booking-race.en.svg

@@ -27,3 +27,5 @@ For new approvals Codex edits files with read-only `.git`. AIO checks the unchan
 Run `python -m pytest -q tests/test_goal_cycle_commit.py` for commit ownership, scope rejection and crash recovery regressions. These use a controlled transport, not a real agent.
 
 The command above exercises the synthetic queue and UI regressions with a controlled transport. The booking verifier tests cancellation and competing reservations against the submitted Git version.
+
+[Resultado del ensayo nativo y límites de la entrega](evidence/local-cycle-owner-20261204.md).

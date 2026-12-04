@@ -81,6 +81,16 @@ python3 -B -m unittest -v
 
 Para conservar el resultado en la rama de trabajo, usa `git add -- duration.py` y `git commit` después de inspeccionar el diff. Una persona revisa el cambio, los cinco casos y el estado del recibo. La decisión sobre el código del ejemplo se registra aparte de la decisión sobre el encargo en AIO. El repositorio de trabajo carece de remoto.
 
+## Comprobar el cambio aprobado
+
+Desde la raíz de la distribución:
+
+```sh
+python3 -B -m unittest discover -s examples/minutes -p test_duration.py -v
+```
+
+[Implementación](../examples/minutes/duration.py) y [prueba](../examples/minutes/test_duration.py) son los dos archivos del commit de muestra `0a1f4070838d9c556c8c7293675f83676864d633`. La prueba conserva el blob `5884424db9f72e9de41b13d3289b7c59505420d8` de la línea base. El commit `78e85b533f2b1be0783e4d0830b735d31fa6d638` registra la aprobación humana de esa corrección.
+
 ## Evidencia del ensayo
 
 | Paso | Observación |
@@ -97,3 +107,5 @@ Para conservar el resultado en la rama de trabajo, usa `git add -- duration.py` 
 | Minutos comprobados | 0 | 0 | 1 | 1 | 2 |
 
 El ensayo dejó el cambio en la rama aislada. El código del ejemplo no se integró ni se desplegó. La edición y la prueba acreditan el cambio observable. El cierre técnico automático y la ejecución de T2 siguen sin verificar.
+
+Del ensayo desechable se conservó el Git de la muestra. Su base de datos de cola se retiró al cerrar el banco. Sin el resultado vinculado a T1, el último estado acreditado sigue siendo `needs_decision`. T2 quedó en cola y el recorrido carece de cierre técnico.

@@ -69,7 +69,7 @@ cp config/local.example.toml config/local.toml
 ./run.sh --config config/local.toml
 ```
 
-[Installation and Tailscale access](docs/INSTALLATION.md) · [Walkthrough with a local model](docs/RECORRIDO.md) · [Separate recovery example](examples/recovery/README.en.md). The installation and local-model walkthrough guides are currently in Spanish.
+[Installation and Tailscale access](docs/INSTALLATION.md) · [Review the minutes change and its evidence](docs/MINUTES.en.md) · [Full local-model walkthrough in Spanish](docs/RECORRIDO.md) · [Separate recovery example](examples/recovery/README.en.md). The installation guide is in Spanish.
 
 ## Evidence and limits: keep the runs separate
 

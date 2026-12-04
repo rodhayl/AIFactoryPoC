@@ -69,7 +69,7 @@ cp config/local.example.toml config/local.toml
 ./run.sh --config config/local.toml
 ```
 
-[Instalación y acceso Tailscale](docs/INSTALLATION.md) · [Recorrido con un modelo local](docs/RECORRIDO.md) · [Ejemplo separado de recuperación](examples/recovery/README.md).
+[Instalación y acceso Tailscale](docs/INSTALLATION.md) · [Recorrido con un modelo local](docs/RECORRIDO.md) · [Código y prueba de minutos](examples/minutes/) · [Ejemplo separado de recuperación](examples/recovery/README.md).
 
 ## Evidencia y límites, sin confundir los recorridos
 

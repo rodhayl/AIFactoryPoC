@@ -22,6 +22,7 @@ docs/INSTALLATION.md
 docs/LOCAL_ACCEPTANCE.md
 docs/LOCAL_PRECLAIM_RECOVERY.md
 docs/LOCAL_SCHEDULE_CLONE.md
+docs/MINUTES.en.md
 docs/OFFLINE_MAINTENANCE_GUI.md
 docs/OPERATIONAL_DIAGNOSTICS.md
 docs/QUEUE_RECORD_ISOLATION.md
@@ -42,6 +43,8 @@ docs/examples/supervision/planes.json
 docs/final-output-and-recurrence.md
 docs/review-operations.md
 docs/settings-and-wait.md
+examples/minutes/duration.py
+examples/minutes/test_duration.py
 examples/recovery/README.en.md
 examples/recovery/README.md
 examples/recovery/docs/arquitectura.svg

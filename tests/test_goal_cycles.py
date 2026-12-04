@@ -53,7 +53,7 @@ def pilot(native_queue, monkeypatch):
     auth = dict(destination="", owner="", channel="", human=True, work_branch="work/bookings",
                 allowed_paths=profile["inputs"])
     x.g = x.rt.goals.draft(key="synthetic-booking-cycle",p="aio",objective="Reservar y cancelar un hueco",
-             scope="Sólo booking.sql y usage.txt",pid="planner",pr=1,machine="local-aio",agent="codex",
+             scope="Sólo booking.sql y usage.txt",pid="planner",pr=1,machine=x.m.local_bridge.config.machine_id,agent="codex",
              session=THREAD,by="ok@example.com",authority=auth)
     x.rt.tick()
     x.q = x.rt.goals.get(x.g)
@@ -84,8 +84,8 @@ def finish(x, jid, head):
     turn["id"] = x.rpc.start_value["turn"]["id"]
     turn["items"][0]["turnId"] = turn["id"]
     x.rpc.turn_value = turn
-    remote = x.m.queued_remote_job("local-aio",jid)
-    x.m.refresh_job("local-aio",remote["id"],"operator")
+    remote = x.m.queued_remote_job(x.m.local_bridge.config.machine_id,jid)
+    x.m.refresh_job(x.m.local_bridge.config.machine_id,remote["id"],"operator")
     assert x.m._closures().get(remote["id"])["acceptance"] == "NOT_REVIEWED"
     assert x.db.job(jid)["status"] == "succeeded"
 
